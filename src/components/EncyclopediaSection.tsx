@@ -18,7 +18,7 @@ export function EncyclopediaSection() {
   const translated = (encyclopedia.langs as string[]).includes(lang);
 
   return (
-    <section id="encyclopedia" className="py-24 border-t border-border-subtle">
+    <section data-fx="book" data-fx-side="right" data-fx-label="Encyclopedia" id="encyclopedia" className="py-24 border-t border-border-subtle">
       <div className="container-x">
         <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between mb-10">
           <div className="max-w-3xl">

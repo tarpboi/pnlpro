@@ -3,7 +3,7 @@ import { useT } from '../messages';
 export function EngineSection() {
   const t = useT();
   return (
-    <section id="engine" className="py-24 border-t border-border-subtle">
+    <section data-fx="ring" data-fx-side="right" data-fx-label="Engine" id="engine" className="py-24 border-t border-border-subtle">
       <div className="container-x">
         <div className="max-w-3xl mb-16">
           <div className="text-sm font-semibold text-cyan-700 uppercase tracking-wider mb-3">{t.engine.eyebrow}</div>

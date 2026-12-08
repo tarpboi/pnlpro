@@ -36,36 +36,36 @@ export function LiveSignalSection() {
     const chart = createChart(containerRef.current, {
       layout: {
         background: { color: 'transparent' },
-        textColor: '#475467',
+        textColor: '#8c8c96',
         fontFamily: 'JetBrains Mono, ui-monospace, monospace',
       },
       grid: {
-        vertLines: { color: 'rgba(16, 24, 40, 0.06)' },
-        horzLines: { color: 'rgba(16, 24, 40, 0.06)' },
+        vertLines: { color: 'rgba(255, 255, 255, 0.05)' },
+        horzLines: { color: 'rgba(255, 255, 255, 0.05)' },
       },
       timeScale: {
-        borderColor: '#E4E7EC',
+        borderColor: '#222228',
         timeVisible: true,
         secondsVisible: false,
       },
       rightPriceScale: {
-        borderColor: '#E4E7EC',
+        borderColor: '#222228',
       },
       crosshair: {
         mode: 1,
-        vertLine: { color: '#98A2B3', width: 1, style: 2 },
-        horzLine: { color: '#98A2B3', width: 1, style: 2 },
+        vertLine: { color: '#52525b', width: 1, style: 2 },
+        horzLine: { color: '#52525b', width: 1, style: 2 },
       },
       autoSize: true,
     });
 
     const series = chart.addSeries(CandlestickSeries, {
-      upColor: '#16A34A',
-      downColor: '#DC2626',
-      borderUpColor: '#16A34A',
-      borderDownColor: '#DC2626',
-      wickUpColor: '#16A34A',
-      wickDownColor: '#DC2626',
+      upColor: '#2be88c',
+      downColor: '#ff4d5e',
+      borderUpColor: '#2be88c',
+      borderDownColor: '#ff4d5e',
+      wickUpColor: '#2be88c',
+      wickDownColor: '#ff4d5e',
     });
 
     let cancelled = false;
@@ -109,7 +109,7 @@ export function LiveSignalSection() {
 
     const connect = () => {
       if (cancelled) return;
-      ws = new WebSocket(`wss://stream.binance.com:9443/ws/${SYMBOL}@kline_${INTERVAL}`);
+      ws = new WebSocket(`wss://data-stream.binance.vision/ws/${SYMBOL}@kline_${INTERVAL}`);
 
       ws.onopen = () => {
         if (cancelled) return;
@@ -173,7 +173,7 @@ export function LiveSignalSection() {
   }, []);
 
   return (
-    <section id="live-signal" className="py-20 border-t border-border-subtle">
+    <section data-fx="candles" data-fx-side="right" data-fx-label="Live market" id="live-signal" className="py-20 border-t border-border-subtle">
       <div className="container-x">
         <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-6 mb-8">
           <div>

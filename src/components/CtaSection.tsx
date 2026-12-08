@@ -4,7 +4,7 @@ import { useT } from '../messages';
 export function CtaSection() {
   const t = useT();
   return (
-    <section id="contact" className="py-24 border-t border-border-subtle">
+    <section data-fx="logo" data-fx-side="right" data-fx-label="Get started" id="contact" className="py-24 border-t border-border-subtle">
       <div className="container-x">
         <div className="relative card p-10 md:p-16 overflow-hidden bg-gradient-to-br from-indigo-50 via-bg-surface to-indigo-50">
           <div className="relative z-10 max-w-3xl">

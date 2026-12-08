@@ -3,7 +3,7 @@ import { useT } from '../messages';
 export function SafetySection() {
   const t = useT();
   return (
-    <section id="safety" className="py-24 border-t border-border-subtle">
+    <section data-fx="shield" data-fx-side="right" data-fx-label="Safety" id="safety" className="py-24 border-t border-border-subtle">
       <div className="container-x">
         <div className="max-w-3xl mb-16">
           <div className="text-sm font-semibold text-rose-600 uppercase tracking-wider mb-3">{t.safety.eyebrow}</div>

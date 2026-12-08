@@ -5,7 +5,7 @@ import { BotCard } from './BotCard';
 export function BotsSection() {
   const t = useT();
   return (
-    <section id="strategies" className="py-24 border-t border-border-subtle">
+    <section data-fx="network" data-fx-side="right" data-fx-label="Bots" id="strategies" className="py-24 border-t border-border-subtle">
       <div className="container-x">
         <div className="max-w-3xl mb-16">
           <div className="text-sm font-semibold text-indigo-600 uppercase tracking-wider mb-3">{t.bots.eyebrow}</div>

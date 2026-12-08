@@ -1,11 +1,10 @@
 import { useLang } from '../i18n';
 import { homeCopy, fill } from '../home-copy';
-import { encyclopediaHome, encyclopediaTopics, encyclopediaTotals } from './EncyclopediaSection';
+import { encyclopediaHome, encyclopediaTotals } from './EncyclopediaSection';
 
 export function Hero() {
   const { lang } = useLang();
   const h = homeCopy(lang);
-  const topics = encyclopediaTopics(lang, 6);
   const stats = [
     { value: String(encyclopediaTotals.articles), label: h.statGuides },
     { value: '493', label: h.statTerms },
@@ -13,68 +12,54 @@ export function Hero() {
     { value: '10', label: h.statBots },
   ];
   return (
-    <section id="top" className="relative -mt-16 flex min-h-screen min-h-[100svh] flex-col overflow-hidden">
-      {/* light background: soft brand glows + faint grid */}
-      <div className="absolute inset-0 -z-20 bg-gradient-to-b from-indigo-50/70 via-white to-white" aria-hidden />
-      <div
-        className="absolute inset-0 -z-10 opacity-[0.5] [mask-image:radial-gradient(ellipse_at_top,black_30%,transparent_75%)]"
-        style={{ backgroundImage: 'linear-gradient(#E4E7EC 1px, transparent 1px), linear-gradient(90deg, #E4E7EC 1px, transparent 1px)', backgroundSize: '44px 44px' }}
-        aria-hidden
-      />
-      <div className="pointer-events-none absolute -right-32 -top-24 -z-10 h-[560px] w-[560px] rounded-full bg-indigo-200/50 blur-[120px]" aria-hidden />
-      <div className="pointer-events-none absolute -left-40 top-1/2 -z-10 h-[420px] w-[420px] rounded-full bg-emerald-100/60 blur-[120px]" aria-hidden />
+    <section
+      id="top"
+      data-fx="logo"
+      data-fx-side="right"
+      data-fx-label="PnL Profit"
+      className="relative -mt-[95px] flex min-h-screen min-h-[100svh] flex-col overflow-hidden"
+    >
+      {/* soft glow behind the headline; the 3D particle logo floats on the right (fx.js) */}
+      <div className="pointer-events-none absolute -left-40 top-1/4 -z-10 h-[520px] w-[520px] rounded-full bg-indigo-500/10 blur-[140px]" aria-hidden />
 
-      <div className="container-x relative flex w-full flex-1 flex-col justify-center pb-8 pt-24 sm:pb-12 sm:pt-28">
-        <div className="max-w-4xl">
-          <span className="mb-5 inline-flex items-center gap-2 rounded-full border border-indigo-200 bg-white px-3 py-1.5 text-xs font-semibold text-indigo-700 shadow-sm">
-            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-indigo-500" />
-            {fill(h.badge, { articles: encyclopediaTotals.articles, langs: encyclopediaTotals.langs })}
-          </span>
+      <div className="container-x relative flex w-full flex-1 flex-col justify-center pb-8 pt-32 sm:pb-10 sm:pt-36">
+        <div className="max-w-[56rem]">
+          <div className="mb-6 flex flex-wrap items-center gap-3 font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-500">
+            <span className="inline-flex items-center gap-2 rounded-md border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-indigo-700">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-indigo-600" />
+              {fill(h.badge, { articles: encyclopediaTotals.articles, langs: encyclopediaTotals.langs })}
+            </span>
+          </div>
 
-          <h1 className="text-[2.6rem] font-extrabold leading-[1.05] tracking-tight sm:text-6xl lg:text-[4.25rem]">
+          <h1 className="font-display text-[2.7rem] font-black uppercase leading-[0.95] tracking-[-0.03em] [font-stretch:125%] sm:text-[3.4rem] lg:text-[4.1rem]">
             {h.line1}
             <br />
-            <span className="gradient-text">{h.line2}</span>
+            <span className="text-indigo-600 [text-shadow:0_0_40px_rgba(43,232,140,0.35)]">{h.line2}</span>
           </h1>
 
-          <p className="mt-5 max-w-2xl text-base leading-relaxed text-slate-700 sm:text-lg md:text-xl">{h.description}</p>
+          <p className="mt-7 max-w-xl text-base leading-relaxed text-slate-600 sm:text-lg">{h.description}</p>
 
-          <div className="mt-7 flex flex-wrap items-center gap-2.5 sm:gap-3">
-            <a href={encyclopediaHome(lang)} className="btn-primary px-4 py-2.5 text-sm sm:px-6 sm:py-3 sm:text-base">
+          <div className="mt-8 flex flex-wrap items-center gap-2.5 sm:gap-3">
+            <a href={encyclopediaHome(lang)} className="btn-primary px-5 py-3 font-mono text-xs uppercase tracking-[0.14em] sm:px-7 sm:py-3.5">
               <BookIcon />
               <span>{h.ctaLearn}</span>
-            </a>
-            <a href="#strategies" className="btn-secondary px-4 py-2.5 text-sm sm:px-6 sm:py-3 sm:text-base">
-              <span>{h.ctaBots}</span>
               <span aria-hidden>→</span>
+            </a>
+            <a href="#strategies" className="btn-secondary px-5 py-3 font-mono text-xs uppercase tracking-[0.14em] sm:px-7 sm:py-3.5">
+              <span>{h.ctaBots}</span>
             </a>
           </div>
 
-          <div className="mt-8 hidden sm:block">
-            <div className="mb-3 text-xs font-semibold uppercase tracking-wider text-slate-500">{h.popular}</div>
-            <div className="flex flex-wrap gap-2">
-              {topics.map((c) => (
-                <a
-                  key={c.slug}
-                  href={c.url}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm text-ink-soft shadow-sm transition-colors hover:border-indigo-300 hover:text-indigo-700"
-                >
-                  <span aria-hidden>{c.icon}</span>
-                  {c.name}
-                </a>
-              ))}
-            </div>
-          </div>
         </div>
       </div>
 
-      {/* stats strip along the bottom edge of the banner */}
-      <div className="relative border-t border-slate-200 bg-white/80 backdrop-blur-md">
+      {/* stats strip along the bottom edge of the first screen */}
+      <div className="relative border-t border-border-subtle bg-bg-base/60 backdrop-blur-md">
         <div className="container-x grid w-full grid-cols-4">
           {stats.map((s) => (
             <div key={s.label} className="px-1 py-3 sm:px-2 sm:py-5 md:px-5">
-              <div className="text-xl font-extrabold tracking-tight text-ink sm:text-3xl md:text-4xl">{s.value}</div>
-              <div className="mt-0.5 text-[11px] leading-tight text-slate-600 sm:mt-1 sm:text-sm">{s.label}</div>
+              <div className="font-display text-xl font-black tracking-tight text-ink [font-stretch:120%] sm:text-3xl md:text-4xl">{s.value}</div>
+              <div className="mt-0.5 font-mono text-[10px] uppercase leading-tight tracking-[0.12em] text-slate-500 sm:mt-1 sm:text-[11px]">{s.label}</div>
             </div>
           ))}
         </div>

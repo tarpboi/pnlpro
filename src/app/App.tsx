@@ -62,7 +62,7 @@ export function AccountApp() {
 
   const wide = PUBLIC_ROUTES.has(route.name) || route.name === 'admin-apps';
   return (
-    <div className="min-h-screen bg-bg-surface">
+    <div className="min-h-screen">
       <TopBar session={session} />
       <main className={`mx-auto w-full px-6 py-10 sm:py-14 ${wide ? 'max-w-6xl' : 'max-w-3xl'}`}>{page}</main>
     </div>

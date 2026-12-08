@@ -66,6 +66,7 @@ export function Nav() {
           </button>
         </div>
       </nav>
+      <div data-ticker aria-label="Live crypto prices" />
 
       {open && (
         <div className="lg:hidden border-t border-border-subtle bg-bg-base/95 backdrop-blur-xl">

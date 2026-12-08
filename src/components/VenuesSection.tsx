@@ -22,7 +22,7 @@ export function VenuesSection() {
   const shown = all ? venues : venues.slice(0, FIRST);
 
   return (
-    <section id="venues" className="py-24 border-t border-border-subtle">
+    <section data-fx="globe" data-fx-side="right" data-fx-label="Venues" id="venues" className="py-24 border-t border-border-subtle">
       <div className="container-x">
         <div className="max-w-3xl mb-10">
           <div className="text-sm font-semibold text-indigo-600 uppercase tracking-wider mb-3">{t.venues.eyebrow}</div>

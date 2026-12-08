@@ -4,7 +4,7 @@ import { useT } from '../messages';
 export function HowItWorksSection() {
   const t = useT();
   return (
-    <section id="how" className="py-24 border-t border-border-subtle">
+    <section data-fx="wave" data-fx-side="right" data-fx-label="How it works" id="how" className="py-24 border-t border-border-subtle">
       <div className="container-x">
         <div className="max-w-3xl mb-16">
           <div className="text-sm font-semibold text-amber-700 uppercase tracking-wider mb-3">{t.howItWorks.eyebrow}</div>
