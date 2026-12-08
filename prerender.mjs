@@ -58,9 +58,9 @@ async function main() {
   try {
     browser = await puppeteer.launch({ headless: true, args: ['--no-sandbox', '--disable-setuid-sandbox'] });
     const page = await browser.newPage();
-    // Render every locale to its own static page (SEO: /es/, /ja/ … + hreflang).
+    // Render every locale to its own static page (SEO: /es/, /de/ … + hreflang).
     // English is rendered LAST so dist/index.html stays the clean build until then.
-    const LOCALES = ['zh', 'ru', 'es', 'pt', 'fr', 'de', 'it', 'tr', 'vi', 'ja', 'ko', 'ar', 'en'];
+    const LOCALES = ['zh', 'ru', 'es', 'pt', 'fr', 'de', 'en'];
     const HTMLLANG = { zh: 'zh-CN', pt: 'pt-BR' };
     for (const code of LOCALES) {
       const target = code === 'en' ? url : `${url}?lang=${code}`;
