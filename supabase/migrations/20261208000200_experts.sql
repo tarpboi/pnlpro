@@ -32,7 +32,7 @@ $$;
 create or replace function public.valid_links(l text[]) returns boolean
 language sql immutable as $$
   select l is null or (cardinality(l) <= 5
-     and coalesce((select bool_and(x ~ '^https://[^\s<>"]{3,290}$') from unnest(l) as x), true));
+     and coalesce((select bool_and(x ~ '^https://[^\s<>"]+$' and char_length(x) between 11 and 300) from unnest(l) as x), true));
 $$;
 
 -- 2. Applications ---------------------------------------------------------------------

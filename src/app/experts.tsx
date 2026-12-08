@@ -22,7 +22,7 @@ interface ExpertForm {
 
 const OFFER_LABELS = Object.fromEntries(Object.entries(OFFERINGS).map(([k, v]) => [k, v.label]));
 const cleanLinks = (links: string[]) => links.map((l) => l.trim()).filter(Boolean);
-const badLink = (l: string) => !/^https:\/\/[^\s<>"]{3,290}$/.test(l);
+const badLink = (l: string) => !/^https:\/\/[^\s<>"]+$/.test(l) || l.length < 11 || l.length > 300;
 
 function validate(f: ExpertForm): string {
   if (f.headline.trim().length < 10) return 'The headline needs at least 10 characters.';
