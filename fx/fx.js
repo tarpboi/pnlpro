@@ -21,6 +21,11 @@ import Lenis from 'lenis';
   if (window.__pnlFx) return;
   window.__pnlFx = true;
 
+  // Pages prerendered with this script already running contain a snapshot of
+  // its canvas, rail and ticker. Remove them so this run starts clean.
+  document.querySelectorAll('canvas.pnl-fx, nav.pnl-rail').forEach((el) => el.remove());
+  document.querySelectorAll('.pnl-ticker').forEach((el) => { el.classList.remove('pnl-ticker'); el.innerHTML = ''; });
+
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const small = matchMedia('(max-width: 768px)').matches;
   const N = small ? 6000 : 14000;
