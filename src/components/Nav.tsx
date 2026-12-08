@@ -34,12 +34,12 @@ export function Nav() {
           <span>PnL Profit</span>
         </a>
 
-        <div className="hidden lg:flex items-center gap-1 text-sm text-zinc-400">
+        <div className="hidden lg:flex items-center gap-1 text-sm text-slate-600">
           {links.map((l) => (
             <a
               key={l.href}
               href={l.href}
-              className={`rounded-lg px-3 py-2 transition-colors hover:bg-white/5 hover:text-white ${l.accent ? 'text-green-400 font-medium' : ''}`}
+              className={`rounded-lg px-3 py-2 transition-colors hover:bg-slate-100 hover:text-ink ${l.accent ? 'text-indigo-600 font-medium' : ''}`}
             >
               {l.label}
             </a>
@@ -54,7 +54,7 @@ export function Nav() {
           </a>
           <button
             type="button"
-            className="lg:hidden inline-flex h-10 w-10 items-center justify-center rounded-lg border border-border-subtle bg-bg-elevated text-zinc-200"
+            className="lg:hidden inline-flex h-10 w-10 items-center justify-center rounded-lg border border-border-subtle bg-bg-elevated text-ink"
             aria-label={h.menu}
             aria-expanded={open}
             onClick={() => setOpen((o) => !o)}
@@ -74,7 +74,7 @@ export function Nav() {
                 key={l.href}
                 href={l.href}
                 onClick={() => setOpen(false)}
-                className={`rounded-lg px-3 py-3 text-base transition-colors hover:bg-white/5 ${l.accent ? 'text-green-400 font-semibold' : 'text-zinc-200'}`}
+                className={`rounded-lg px-3 py-3 text-base transition-colors hover:bg-slate-100 ${l.accent ? 'text-indigo-600 font-semibold' : 'text-ink'}`}
               >
                 {l.label}
               </a>
@@ -115,7 +115,7 @@ function LangToggle({ full = false }: { full?: boolean }) {
         aria-haspopup="listbox"
         aria-expanded={open}
         aria-label="Change language"
-        className="inline-flex items-center gap-1.5 rounded-lg border border-border-subtle bg-bg-elevated px-2.5 py-1.5 text-xs font-semibold text-zinc-300 hover:text-white transition-colors"
+        className="inline-flex items-center gap-1.5 rounded-lg border border-border-subtle bg-bg-elevated px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:text-ink transition-colors"
       >
         <span aria-hidden>{cur.flag}</span>
         <span className={full ? 'inline' : 'hidden md:inline'}>{cur.native}</span>
@@ -139,12 +139,12 @@ function LangToggle({ full = false }: { full?: boolean }) {
                   setOpen(false);
                 }}
                 className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm transition-colors ${
-                  l.code === lang ? 'bg-bg-base text-white' : 'text-zinc-400 hover:bg-bg-base/60 hover:text-white'
+                  l.code === lang ? 'bg-bg-base text-ink' : 'text-slate-600 hover:bg-bg-base/60 hover:text-ink'
                 }`}
               >
                 <span aria-hidden>{l.flag}</span>
                 <span className="flex-1 text-start">{l.native}</span>
-                {l.code === lang && <span className="text-green-400">✓</span>}
+                {l.code === lang && <span className="text-indigo-600">✓</span>}
               </button>
             </li>
           ))}

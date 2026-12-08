@@ -22,11 +22,11 @@ export function EncyclopediaSection() {
       <div className="container-x">
         <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between mb-10">
           <div className="max-w-3xl">
-            <div className="text-sm font-semibold text-emerald-400 uppercase tracking-wider mb-3">{e.eyebrow}</div>
+            <div className="text-sm font-semibold text-indigo-600 uppercase tracking-wider mb-3">{e.eyebrow}</div>
             <h2 className="text-4xl md:text-5xl font-bold tracking-tight mb-5">{e.headline}</h2>
-            <p className="text-lg text-zinc-400 leading-relaxed">
+            <p className="text-lg text-slate-600 leading-relaxed">
               {e.description}
-              {!translated && e.note ? <span className="block mt-2 text-sm text-zinc-500">{e.note}</span> : null}
+              {!translated && e.note ? <span className="block mt-2 text-sm text-slate-500">{e.note}</span> : null}
             </p>
           </div>
           <a href={encyclopediaHome(lang)} className="btn-primary shrink-0 self-start md:self-auto">
@@ -39,16 +39,16 @@ export function EncyclopediaSection() {
             <a
               key={c.slug}
               href={pick(c.url as Localized, lang)}
-              className="group flex items-center gap-3 rounded-xl border border-border-subtle bg-bg-elevated px-4 py-3.5 transition-colors hover:border-green-500/50"
+              className="group flex items-center gap-3 rounded-xl border border-border-subtle bg-bg-elevated px-4 py-3.5 transition-colors hover:border-indigo-300"
             >
               <span className="w-8 shrink-0 text-center text-2xl" aria-hidden>
                 {c.icon}
               </span>
               <span className="min-w-0">
-                <span className="block font-semibold text-zinc-100 group-hover:text-white leading-snug">
+                <span className="block font-semibold text-ink group-hover:text-ink leading-snug">
                   {pick(c.name as Localized, lang)}
                 </span>
-                <span className="block text-xs text-zinc-500">📄 {c.count}</span>
+                <span className="block text-xs text-slate-500">📄 {c.count}</span>
               </span>
             </a>
           ))}

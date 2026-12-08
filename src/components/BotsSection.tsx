@@ -8,11 +8,11 @@ export function BotsSection() {
     <section id="strategies" className="py-24 border-t border-border-subtle">
       <div className="container-x">
         <div className="max-w-3xl mb-16">
-          <div className="text-sm font-semibold text-green-400 uppercase tracking-wider mb-3">{t.bots.eyebrow}</div>
+          <div className="text-sm font-semibold text-indigo-600 uppercase tracking-wider mb-3">{t.bots.eyebrow}</div>
           <h2 className="text-4xl md:text-5xl font-bold tracking-tight mb-5">
             {t.bots.headline}
           </h2>
-          <p className="text-lg text-zinc-400 leading-relaxed">
+          <p className="text-lg text-slate-600 leading-relaxed">
             {t.bots.description}
           </p>
         </div>

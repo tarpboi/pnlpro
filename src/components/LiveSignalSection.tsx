@@ -36,36 +36,36 @@ export function LiveSignalSection() {
     const chart = createChart(containerRef.current, {
       layout: {
         background: { color: 'transparent' },
-        textColor: '#a1a1aa',
+        textColor: '#475467',
         fontFamily: 'JetBrains Mono, ui-monospace, monospace',
       },
       grid: {
-        vertLines: { color: 'rgba(31, 31, 42, 0.6)' },
-        horzLines: { color: 'rgba(31, 31, 42, 0.6)' },
+        vertLines: { color: 'rgba(16, 24, 40, 0.06)' },
+        horzLines: { color: 'rgba(16, 24, 40, 0.06)' },
       },
       timeScale: {
-        borderColor: '#1f1f2a',
+        borderColor: '#E4E7EC',
         timeVisible: true,
         secondsVisible: false,
       },
       rightPriceScale: {
-        borderColor: '#1f1f2a',
+        borderColor: '#E4E7EC',
       },
       crosshair: {
         mode: 1,
-        vertLine: { color: '#52525b', width: 1, style: 2 },
-        horzLine: { color: '#52525b', width: 1, style: 2 },
+        vertLine: { color: '#98A2B3', width: 1, style: 2 },
+        horzLine: { color: '#98A2B3', width: 1, style: 2 },
       },
       autoSize: true,
     });
 
     const series = chart.addSeries(CandlestickSeries, {
-      upColor: '#22c55e',
-      downColor: '#ef4444',
-      borderUpColor: '#22c55e',
-      borderDownColor: '#ef4444',
-      wickUpColor: '#22c55e',
-      wickDownColor: '#ef4444',
+      upColor: '#16A34A',
+      downColor: '#DC2626',
+      borderUpColor: '#16A34A',
+      borderDownColor: '#DC2626',
+      wickUpColor: '#16A34A',
+      wickDownColor: '#DC2626',
     });
 
     let cancelled = false;
@@ -177,14 +177,14 @@ export function LiveSignalSection() {
       <div className="container-x">
         <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-6 mb-8">
           <div>
-            <div className="text-sm font-semibold text-amber-400 uppercase tracking-wider mb-2 flex items-center gap-2">
+            <div className="text-sm font-semibold text-amber-700 uppercase tracking-wider mb-2 flex items-center gap-2">
               <StatusPill status={status} />
               {t.liveSignal.eyebrow}
             </div>
             <h2 className="text-3xl md:text-4xl font-bold tracking-tight">
               {t.liveSignal.headline}
             </h2>
-            <p className="mt-2 text-sm text-zinc-400">
+            <p className="mt-2 text-sm text-slate-600">
               {t.liveSignal.sub}
             </p>
           </div>
@@ -196,18 +196,18 @@ export function LiveSignalSection() {
           <div ref={containerRef} className="w-full h-[360px] md:h-[440px]" />
         </div>
 
-        <div className="mt-5 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 text-xs text-zinc-500 max-w-4xl">
+        <div className="mt-5 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 text-xs text-slate-500 max-w-4xl">
           <p className="leading-relaxed">
             {interp(t.liveSignal.footnote, {
-              source: <span className="text-zinc-400">Binance spot WebSocket</span>,
-              chainlink: <span className="text-zinc-400">Chainlink price feeds</span>,
+              source: <span className="text-slate-600">Binance spot WebSocket</span>,
+              chainlink: <span className="text-slate-600">Chainlink price feeds</span>,
             })}
           </p>
           <a
             href="https://www.tradingview.com/lightweight-charts/"
             target="_blank"
             rel="noreferrer"
-            className="flex-shrink-0 text-zinc-500 hover:text-zinc-300 transition-colors whitespace-nowrap"
+            className="flex-shrink-0 text-slate-500 hover:text-slate-700 transition-colors whitespace-nowrap"
           >
             {t.liveSignal.attribution}
           </a>
@@ -229,21 +229,21 @@ function PriceTicker({
   const t = useT();
   const tickColor =
     direction === 'up'
-      ? 'text-emerald-400'
+      ? 'text-green-600'
       : direction === 'down'
-        ? 'text-rose-400'
-        : 'text-zinc-100';
+        ? 'text-rose-600'
+        : 'text-ink';
 
   const changeColor =
     change24h === null
-      ? 'text-zinc-500'
+      ? 'text-slate-500'
       : change24h >= 0
-        ? 'text-emerald-400'
-        : 'text-rose-400';
+        ? 'text-green-600'
+        : 'text-rose-600';
 
   return (
     <div className="font-mono text-right">
-      <div className="text-[10px] text-zinc-500 uppercase tracking-[0.2em] mb-1">{t.liveSignal.pair}</div>
+      <div className="text-[10px] text-slate-500 uppercase tracking-[0.2em] mb-1">{t.liveSignal.pair}</div>
       <div className={`text-3xl md:text-5xl font-bold tabular-nums transition-colors duration-150 ${tickColor}`}>
         {price === null
           ? '—'
@@ -255,7 +255,7 @@ function PriceTicker({
       {change24h !== null && (
         <div className={`text-sm font-semibold mt-1 ${changeColor}`}>
           {change24h >= 0 ? '+' : ''}
-          {change24h.toFixed(2)}% <span className="text-zinc-500 font-normal">{t.liveSignal.sessionLabel}</span>
+          {change24h.toFixed(2)}% <span className="text-slate-500 font-normal">{t.liveSignal.sessionLabel}</span>
         </div>
       )}
     </div>
@@ -266,23 +266,23 @@ function StatusPill({ status }: { status: ConnStatus }) {
   const t = useT();
   if (status === 'live') {
     return (
-      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-[10px] font-bold text-emerald-400 uppercase tracking-wider">
-        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-green-50 border border-green-200 text-[10px] font-bold text-green-600 uppercase tracking-wider">
+        <span className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
         {t.liveSignal.statusLive}
       </span>
     );
   }
   if (status === 'offline') {
     return (
-      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-rose-500/10 border border-rose-500/30 text-[10px] font-bold text-rose-400 uppercase tracking-wider">
-        <span className="w-1.5 h-1.5 rounded-full bg-rose-400" />
+      <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-[10px] font-bold text-rose-600 uppercase tracking-wider">
+        <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
         {t.liveSignal.statusOffline}
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-[10px] font-bold text-amber-400 uppercase tracking-wider">
-      <span className="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse" />
+    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-[10px] font-bold text-amber-700 uppercase tracking-wider">
+      <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
       {t.liveSignal.statusConnecting}
     </span>
   );

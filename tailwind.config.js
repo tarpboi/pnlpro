@@ -4,14 +4,16 @@ export default {
   theme: {
     extend: {
       colors: {
+        // Light, professional theme (2026-12-08)
+        ink: { DEFAULT: '#0B1B3F', soft: '#1D2939' },
         bg: {
-          base: '#09090b',
-          surface: '#0f0f13',
-          elevated: '#16161d',
+          base: '#FFFFFF',
+          surface: '#F7F8FA',
+          elevated: '#FFFFFF',
         },
         border: {
-          subtle: '#1f1f2a',
-          strong: '#2a2a38',
+          subtle: '#E4E7EC',
+          strong: '#D0D5DD',
         },
         brand: {
           predictfun: '#f0b90b',

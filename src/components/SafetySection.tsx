@@ -6,12 +6,12 @@ export function SafetySection() {
     <section id="safety" className="py-24 border-t border-border-subtle">
       <div className="container-x">
         <div className="max-w-3xl mb-16">
-          <div className="text-sm font-semibold text-rose-400 uppercase tracking-wider mb-3">{t.safety.eyebrow}</div>
+          <div className="text-sm font-semibold text-rose-600 uppercase tracking-wider mb-3">{t.safety.eyebrow}</div>
           <h2 className="text-4xl md:text-5xl font-bold tracking-tight mb-5">
             {t.safety.headlineLine1}<br />
-            <span className="text-zinc-500">{t.safety.headlineLine2}</span>
+            <span className="text-slate-500">{t.safety.headlineLine2}</span>
           </h2>
-          <p className="text-lg text-zinc-400 leading-relaxed">
+          <p className="text-lg text-slate-600 leading-relaxed">
             {t.safety.description}
           </p>
         </div>
@@ -23,23 +23,23 @@ export function SafetySection() {
                 <span className="text-2xl">{layer.icon}</span>
                 <h3 className={`text-lg font-bold ${layer.accent}`}>{layer.title}</h3>
               </div>
-              <p className="text-sm text-zinc-400 leading-relaxed">{layer.body}</p>
+              <p className="text-sm text-slate-600 leading-relaxed">{layer.body}</p>
             </div>
           ))}
         </div>
 
         <div className="card p-8">
           <h3 className="text-xl font-bold mb-1">{t.safety.ladderTitle}</h3>
-          <p className="text-sm text-zinc-500 mb-6">{t.safety.ladderSubtitle}</p>
+          <p className="text-sm text-slate-500 mb-6">{t.safety.ladderSubtitle}</p>
           <div className="space-y-3">
             {t.safety.ladder.map((r, i) => (
               <div key={r.stage} className="flex items-start gap-4 py-3 border-b border-border-subtle last:border-b-0">
-                <div className="flex-shrink-0 w-8 h-8 rounded-full bg-green-500/10 ring-1 ring-green-500/30 flex items-center justify-center text-xs font-mono font-bold text-green-300">
+                <div className="flex-shrink-0 w-8 h-8 rounded-full bg-indigo-50 ring-1 ring-indigo-200 flex items-center justify-center text-xs font-mono font-bold text-indigo-600">
                   {i + 1}
                 </div>
                 <div>
-                  <div className="text-sm font-semibold text-white">{r.stage}</div>
-                  <div className="text-sm text-zinc-400 mt-0.5">{r.action}</div>
+                  <div className="text-sm font-semibold text-ink">{r.stage}</div>
+                  <div className="text-sm text-slate-600 mt-0.5">{r.action}</div>
                 </div>
               </div>
             ))}

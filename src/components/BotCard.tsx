@@ -28,13 +28,13 @@ export function BotCard({ bot, index }: { bot: BotMeta; index: number }) {
           >
             {bot.emoji}
           </div>
-          <span className="text-zinc-600 font-mono text-xs">#{String(index + 1).padStart(2, '0')}</span>
+          <span className="text-slate-400 font-mono text-xs">#{String(index + 1).padStart(2, '0')}</span>
         </div>
         <StatusPill status={bot.status} />
       </div>
 
-      <h3 className="text-lg font-bold text-white leading-tight mb-1.5">{content.title}</h3>
-      <p className="text-sm text-zinc-400 italic mb-3">{content.tagline}</p>
+      <h3 className="text-lg font-bold text-ink leading-tight mb-1.5">{content.title}</h3>
+      <p className="text-sm text-slate-600 italic mb-3">{content.tagline}</p>
 
       <div className={`${accent.bg} border-l-2 ${accent.border} pl-3 py-2 mb-4`}>
         <p className={`text-sm font-semibold ${accent.text} leading-snug`}>{content.hook}</p>
@@ -42,7 +42,7 @@ export function BotCard({ bot, index }: { bot: BotMeta; index: number }) {
 
       {open && (
         <div className="mb-4">
-          <p className="text-sm text-zinc-400 leading-relaxed mb-4">{content.description}</p>
+          <p className="text-sm text-slate-600 leading-relaxed mb-4">{content.description}</p>
           <div className="border-t border-border-subtle pt-2">
             {content.specs.map((spec) => (
               <div key={spec.label} className="spec-row">
@@ -59,7 +59,7 @@ export function BotCard({ bot, index }: { bot: BotMeta; index: number }) {
           type="button"
           onClick={() => setOpen((o) => !o)}
           aria-expanded={open}
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-zinc-300 hover:text-white transition-colors"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-700 hover:text-ink transition-colors"
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden className={`transition-transform ${open ? 'rotate-180' : ''}`}>
             <path d="M6 9l6 6 6-6" />
@@ -70,7 +70,7 @@ export function BotCard({ bot, index }: { bot: BotMeta; index: number }) {
           href={TELEGRAM_URL}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-green-400 hover:text-green-300 transition-colors"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-indigo-600 hover:text-indigo-600 transition-colors"
         >
           {t.bots.cardCta}
           <span aria-hidden>→</span>
@@ -85,14 +85,14 @@ function StatusPill({ status }: { status: BotMeta['status'] }) {
   if (status === 'production') {
     return (
       <span className="pill-production">
-        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+        <span className="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse" />
         {t.bots.statusProduction}
       </span>
     );
   }
   return (
     <span className="pill-dev">
-      <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+      <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
       {t.bots.statusDev}
     </span>
   );

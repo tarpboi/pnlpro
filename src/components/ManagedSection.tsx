@@ -34,37 +34,37 @@ export function ManagedSection() {
     <section id="managed" className="py-24 border-t border-border-subtle">
       <div className="container-x">
         <div className="max-w-3xl mb-10">
-          <div className="text-sm font-semibold text-green-400 uppercase tracking-wider mb-3">{m.eyebrow}</div>
+          <div className="text-sm font-semibold text-indigo-600 uppercase tracking-wider mb-3">{m.eyebrow}</div>
           <h2 className="text-4xl md:text-5xl font-bold tracking-tight mb-5">{m.headline}</h2>
-          <p className="text-lg text-zinc-400 leading-relaxed">{m.description}</p>
+          <p className="text-lg text-slate-600 leading-relaxed">{m.description}</p>
         </div>
 
         {/* By the numbers — honest, verifiable signals */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-10">
           {m.stats.map((s, i) => (
             <div key={s.label} className="card p-5 text-center">
-              <div className="text-2xl md:text-3xl font-bold text-white">
+              <div className="text-2xl md:text-3xl font-bold text-ink">
                 {i === 0 && stars !== null ? stars.toLocaleString() : s.value}
               </div>
-              <div className="mt-1 text-xs uppercase tracking-wider text-zinc-500">{s.label}</div>
+              <div className="mt-1 text-xs uppercase tracking-wider text-slate-500">{s.label}</div>
             </div>
           ))}
         </div>
 
         {/* Paper-beta honesty callout */}
-        <div className="max-w-3xl mb-14 rounded-xl border border-amber-500/25 bg-amber-500/5 px-5 py-4 text-sm text-amber-200/90 leading-relaxed">
+        <div className="max-w-3xl mb-14 rounded-xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-800 leading-relaxed">
           {m.statusNote}
         </div>
 
         {/* What you get */}
-        <h3 className="text-sm font-semibold text-zinc-300 uppercase tracking-wider mb-5">{m.featuresTitle}</h3>
+        <h3 className="text-sm font-semibold text-slate-700 uppercase tracking-wider mb-5">{m.featuresTitle}</h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-16">
           {m.features.map((f) => (
             <div key={f.title} className="card p-5 flex gap-4">
               <div className="text-2xl shrink-0" aria-hidden>{f.icon}</div>
               <div>
-                <div className="font-bold text-white mb-1">{f.title}</div>
-                <div className="text-sm text-zinc-400 leading-relaxed">{f.body}</div>
+                <div className="font-bold text-ink mb-1">{f.title}</div>
+                <div className="text-sm text-slate-600 leading-relaxed">{f.body}</div>
               </div>
             </div>
           ))}

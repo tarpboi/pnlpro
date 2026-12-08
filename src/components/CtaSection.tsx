@@ -6,13 +6,13 @@ export function CtaSection() {
   return (
     <section id="contact" className="py-24 border-t border-border-subtle">
       <div className="container-x">
-        <div className="relative card p-10 md:p-16 overflow-hidden bg-gradient-to-br from-green-500/5 via-bg-surface to-emerald-500/5">
-          <div className="relative max-w-3xl">
-            <div className="text-sm font-semibold text-emerald-400 uppercase tracking-wider mb-3">{t.cta.eyebrow}</div>
+        <div className="relative card p-10 md:p-16 overflow-hidden bg-gradient-to-br from-indigo-50 via-bg-surface to-indigo-50">
+          <div className="relative z-10 max-w-3xl">
+            <div className="text-sm font-semibold text-indigo-600 uppercase tracking-wider mb-3">{t.cta.eyebrow}</div>
             <h2 className="text-4xl md:text-5xl font-bold tracking-tight mb-5">
               {t.cta.headline}
             </h2>
-            <p className="text-lg text-zinc-400 leading-relaxed mb-8">
+            <p className="text-lg text-slate-600 leading-relaxed mb-8">
               {t.cta.description}
             </p>
             <div className="flex flex-wrap items-center gap-4">
@@ -33,8 +33,8 @@ export function CtaSection() {
             </div>
           </div>
 
-          <div className="absolute -top-20 -right-20 w-96 h-96 bg-green-500/20 rounded-full blur-[100px] pointer-events-none" />
-          <div className="absolute -bottom-20 -left-20 w-96 h-96 bg-emerald-500/20 rounded-full blur-[100px] pointer-events-none" />
+          <div className="absolute -top-20 -right-20 w-96 h-96 bg-indigo-100/70 rounded-full blur-[100px] pointer-events-none z-0" />
+          <div className="absolute -bottom-20 -left-20 w-96 h-96 bg-indigo-100/70 rounded-full blur-[100px] pointer-events-none z-0" />
         </div>
       </div>
     </section>
@@ -44,8 +44,8 @@ export function CtaSection() {
 function Pillar({ title, body }: { title: string; body: string }) {
   return (
     <div>
-      <div className="font-semibold text-white mb-1">{title}</div>
-      <div className="text-zinc-400 text-sm leading-relaxed">{body}</div>
+      <div className="font-semibold text-ink mb-1">{title}</div>
+      <div className="text-slate-600 text-sm leading-relaxed">{body}</div>
     </div>
   );
 }

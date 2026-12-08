@@ -7,17 +7,17 @@ export function HowItWorksSection() {
     <section id="how" className="py-24 border-t border-border-subtle">
       <div className="container-x">
         <div className="max-w-3xl mb-16">
-          <div className="text-sm font-semibold text-amber-400 uppercase tracking-wider mb-3">{t.howItWorks.eyebrow}</div>
+          <div className="text-sm font-semibold text-amber-700 uppercase tracking-wider mb-3">{t.howItWorks.eyebrow}</div>
           <h2 className="text-4xl md:text-5xl font-bold tracking-tight mb-5">{t.howItWorks.headline}</h2>
-          <p className="text-lg text-zinc-400 leading-relaxed">{t.howItWorks.description}</p>
+          <p className="text-lg text-slate-600 leading-relaxed">{t.howItWorks.description}</p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-12">
           {t.howItWorks.steps.map((step) => (
             <div key={step.num} className="card p-6">
-              <div className="text-4xl font-bold font-mono text-green-400/40 mb-4">{step.num}</div>
-              <h3 className="text-lg font-bold text-white mb-2">{step.title}</h3>
-              <p className="text-sm text-zinc-400 leading-relaxed">{step.body}</p>
+              <div className="text-4xl font-bold font-mono text-indigo-600 mb-4">{step.num}</div>
+              <h3 className="text-lg font-bold text-ink mb-2">{step.title}</h3>
+              <p className="text-sm text-slate-600 leading-relaxed">{step.body}</p>
             </div>
           ))}
         </div>
@@ -26,8 +26,8 @@ export function HowItWorksSection() {
           <h3 className="text-2xl font-bold mb-6">{t.howItWorks.getTitle}</h3>
           <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4 mb-8">
             {t.howItWorks.gets.map((g) => (
-              <li key={g} className="flex items-start gap-3 text-zinc-300">
-                <span className="mt-1 text-emerald-400 shrink-0" aria-hidden>✓</span>
+              <li key={g} className="flex items-start gap-3 text-slate-700">
+                <span className="mt-1 text-indigo-600 shrink-0" aria-hidden>✓</span>
                 <span className="text-sm leading-relaxed">{g}</span>
               </li>
             ))}
@@ -37,7 +37,7 @@ export function HowItWorksSection() {
               <TelegramIcon />
               <span>{t.howItWorks.cta}</span>
             </a>
-            <p className="text-sm text-zinc-500 leading-relaxed">{t.howItWorks.note}</p>
+            <p className="text-sm text-slate-500 leading-relaxed">{t.howItWorks.note}</p>
           </div>
         </div>
       </div>
