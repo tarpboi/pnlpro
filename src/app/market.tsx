@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { supabase, callFn, money, type Role } from './supabase';
+import type { Address } from 'viem';
+import { supabase, callFn, type Role } from './supabase';
+import { CHAINS, WALLET_KEY, addrUrl, hasWallet, short, txUrl, wallet, walletError } from './chains';
 import { Avatar, BackLink, Card, ErrorNote, Field, Spinner, Tag, inputCls, OFFERINGS } from './ui';
 
-// Marketplace (phase 3): listings, checkout, orders, the seller dashboard and
-// admin order tools. Money moves only through Edge Functions; the browser
-// never writes an order's status except through expert_update_order().
+// Marketplace (phase 3): listings, crypto checkout, orders, the seller dashboard
+// and admin order tools. Buyers pay USDC on Polygon into the PnlEscrow contract
+// from their own wallet; the sync-order Edge Function reads the contract and
+// updates the order. The browser never writes an order's payment status.
 
 export const RETURN_KEY = 'pnl-return';
 
@@ -54,6 +57,13 @@ interface Order {
   currency: string;
   requirements: string | null;
   status: string;
+  fee_bps: number;
+  chain_id: number;
+  seller_wallet: string | null;
+  amount_units: number;
+  buyer_wallet: string | null;
+  pay_tx: string | null;
+  settle_tx: string | null;
   created_at: string;
   paid_at: string | null;
   delivered_at: string | null;
@@ -91,6 +101,8 @@ export function useMe(): Me | undefined {
 }
 
 const kindLabel = (k: string) => OFFERINGS[k]?.label ?? k;
+/** Prices are stored in cents and paid 1:1 in USDC. */
+const usdc = (cents: number) => `${(cents / 100).toLocaleString('en-US', { maximumFractionDigits: 2 })} USDC`;
 const fmtDate = (s: string | null) => (s ? new Date(s).toLocaleDateString() : '');
 
 export function OrderBadge({ status }: { status: string }) {
@@ -128,8 +140,8 @@ export function Marketplace() {
         <div className="font-mono text-xs uppercase tracking-[0.2em] text-indigo-600">Marketplace</div>
         <h1 className="mt-2 text-4xl font-extrabold tracking-tight sm:text-5xl">Work with trading experts</h1>
         <p className="mt-3 max-w-2xl text-slate-600">
-          Custom bot and strategy builds, self-paced courses and live workshops from vetted experts. You pay through Stripe; the money is
-          held until you accept the delivery.
+          Custom bot and strategy builds, self-paced courses and live workshops from vetted experts. Pay in USDC on Polygon; it is held
+          in an escrow contract until you accept the delivery.
         </p>
       </div>
 
@@ -165,7 +177,7 @@ export function Marketplace() {
             <a key={l.id} href={`#/l/${l.id}`} className="group flex flex-col rounded-2xl border border-border-subtle bg-white p-6 transition-colors hover:border-indigo-300">
               <div className="flex items-center justify-between gap-2">
                 <Tag>{kindLabel(l.kind)}</Tag>
-                <span className="font-mono text-lg font-bold text-ink">{money(l.price_cents, l.currency)}</span>
+                <span className="font-mono text-lg font-bold text-ink">{usdc(l.price_cents)}</span>
               </div>
               <h2 className="mt-4 text-lg font-semibold leading-snug group-hover:text-indigo-700">{l.title}</h2>
               <p className="mt-2 line-clamp-3 flex-1 text-sm text-slate-600">{l.summary}</p>
@@ -200,7 +212,7 @@ export function ExpertListings({ slug }: { slug: string }) {
                 <div className="truncate font-medium text-ink">{l.title}</div>
                 <div className="text-xs text-slate-500">{kindLabel(l.kind)}{l.delivery_days ? ` · ${l.delivery_days} days` : ''}</div>
               </div>
-              <span className="font-mono font-semibold text-ink">{money(l.price_cents, l.currency)}</span>
+              <span className="font-mono font-semibold text-ink">{usdc(l.price_cents)}</span>
             </a>
           </li>
         ))}
@@ -234,8 +246,11 @@ export function ListingPage({ id }: { id: string }) {
     setError('');
     setBusy(true);
     try {
-      const { url } = await callFn<{ url: string }>('create-checkout', { listing_id: id, requirements: brief.trim() || null });
-      window.location.href = url;
+      const { data, error: err } = await supabase.rpc('create_order', { p_listing: id, p_requirements: brief.trim() || null });
+      if (err) throw new Error(err.message);
+      const row = ((data as { order_id: string }[]) ?? [])[0];
+      if (!row) throw new Error('Could not start the order.');
+      window.location.hash = `#/orders/${row.order_id}`;
     } catch (err) {
       setError((err as Error).message);
       setBusy(false);
@@ -277,7 +292,7 @@ export function ListingPage({ id }: { id: string }) {
 
         <div className="lg:sticky lg:top-24 lg:self-start">
           <Card>
-            <div className="font-mono text-3xl font-bold text-ink">{money(l.price_cents, l.currency)}</div>
+            <div className="font-mono text-3xl font-bold text-ink">{usdc(l.price_cents)}</div>
             {l.delivery_days && <div className="mt-1 text-sm text-slate-500">Delivered in about {l.delivery_days} days</div>}
 
             {!buyable ? (
@@ -287,7 +302,7 @@ export function ListingPage({ id }: { id: string }) {
                 This is your listing. <a href="#/sell" className="font-medium text-indigo-600 hover:text-indigo-700">Manage it</a>
               </div>
             ) : !l.payouts_ready ? (
-              <p className="mt-6 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">This expert is finishing payout setup. Check back soon.</p>
+              <p className="mt-6 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">This expert has not set a payout wallet yet. Check back soon.</p>
             ) : me === null ? (
               <button type="button" onClick={signInFirst} className="btn-primary mt-6 w-full py-3">Sign in to buy</button>
             ) : (
@@ -308,15 +323,15 @@ export function ListingPage({ id }: { id: string }) {
                   <span>I understand this is education or software, not personal investment advice, and no returns are promised.</span>
                 </label>
                 <button type="submit" disabled={busy || !me} className="btn-primary w-full py-3 disabled:opacity-60">
-                  {busy ? 'Opening checkout…' : `Buy for ${money(l.price_cents, l.currency)}`}
+                  {busy ? 'Starting your order…' : `Continue to pay ${usdc(l.price_cents)}`}
                 </button>
                 {error && <ErrorNote>{error}</ErrorNote>}
               </form>
             )}
             <ul className="mt-6 space-y-2 border-t border-border-subtle pt-5 text-xs text-slate-500">
-              <li>🔒 Secure payment through Stripe</li>
-              <li>⏳ Funds are held until you accept the delivery</li>
-              <li>↩ Refunds through PnL Profit support if the work is not delivered</li>
+              <li>◆ Pay with USDC on Polygon from your own wallet</li>
+              <li>🔒 Held in an escrow contract until you accept the delivery</li>
+              <li>↩ Refunded from escrow if the work is not delivered</li>
             </ul>
           </Card>
         </div>
@@ -335,9 +350,13 @@ export function MyOrders({ userId }: { userId: string }) {
       .from('orders')
       .select('*')
       .eq('buyer_id', userId)
-      .neq('status', 'pending')
       .order('created_at', { ascending: false })
-      .then(({ data, error: err }) => (err ? setError(err.message) : setRows(data as Order[])));
+      .then(({ data, error: err }) => {
+        if (err) return setError(err.message);
+        // Unpaid orders stay visible for a week so a buyer can come back and pay.
+        const week = Date.now() - 7 * 864e5;
+        setRows((data as Order[]).filter((o) => o.status !== 'pending' || new Date(o.created_at).getTime() > week));
+      });
   }, [userId]);
 
   return (
@@ -369,10 +388,10 @@ function OrderList({ rows, share = false }: { rows: Order[]; share?: boolean }) 
               <div className="text-xs text-slate-500">{kindLabel(o.kind)} · {fmtDate(o.created_at)}</div>
             </div>
             <span className="font-mono text-sm text-ink">
-              {money(share ? o.amount_cents - o.fee_cents : o.amount_cents, o.currency)}
+              {usdc(share ? o.amount_cents - o.fee_cents : o.amount_cents)}
               {share && <span className="ml-1 text-xs text-slate-500">your share</span>}
             </span>
-            <OrderBadge status={o.status} />
+            <OrderBadge status={o.status === 'pending' ? 'awaiting payment' : o.status} />
           </a>
         </li>
       ))}
@@ -394,7 +413,9 @@ export function OrderPage({ id }: { id: string }) {
   const [msgs, setMsgs] = useState<Message[]>([]);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState('');
+  const [step, setStep] = useState('');
   const [error, setError] = useState('');
+  const [owner, setOwner] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const { data } = await supabase.from('orders').select('*').eq('id', id).maybeSingle();
@@ -408,28 +429,46 @@ export function OrderPage({ id }: { id: string }) {
     setMsgs((m as Message[]) ?? []);
   }, [id]);
 
-  useEffect(() => {
-    load();
-  }, [load]);
+  /** Ask the server to re-read the escrow contract for this order. */
+  const sync = useCallback(
+    async (wallet?: string, tx?: string) => {
+      try {
+        await callFn('sync-order', { order_id: id, wallet: wallet ?? localStorage.getItem(WALLET_KEY) ?? undefined, tx });
+      } catch {
+        /* chain not reachable or payments off: the page still shows the stored status */
+      }
+      await load();
+    },
+    [id, load],
+  );
 
-  // After Stripe Checkout the webhook may arrive a few seconds after the buyer
-  // lands here; poll quickly while pending, then slowly for new messages.
+  useEffect(() => {
+    load().then(() => sync());
+  }, [load, sync]);
+
   useEffect(() => {
     if (!o) return;
-    const t = setInterval(load, o.status === 'pending' ? 3000 : 20000);
+    const t = setInterval(load, 20000);
     return () => clearInterval(t);
   }, [o, load]);
 
+  useEffect(() => {
+    if (me?.role !== 'admin' || !o || !CHAINS[o.chain_id]?.escrow) return;
+    wallet().then((w) => w.escrowInfo(o.chain_id)).then((i) => setOwner(i.owner)).catch(() => setOwner(null));
+  }, [me, o]);
+
   const run = async (label: string, fn: () => Promise<unknown>) => {
     setError('');
+    setStep('');
     setBusy(label);
     try {
       await fn();
       await load();
     } catch (err) {
-      setError((err as Error).message);
+      setError(walletError(err));
     }
     setBusy('');
+    setStep('');
   };
 
   const rpc = async (next: string) => {
@@ -437,7 +476,19 @@ export function OrderPage({ id }: { id: string }) {
     if (err) throw new Error(err.message);
   };
 
-  const payout = (action: 'accept' | 'release' | 'refund') => callFn('order-payout', { order_id: id, action });
+  const pay = () =>
+    run('pay', async () => {
+      const r = await (await wallet()).payOrder({ chainId: o!.chain_id, orderId: o!.id, seller: o!.seller_wallet as Address, amount: BigInt(o!.amount_units) }, setStep);
+      setStep('Payment confirmed. Updating your order…');
+      await sync(r.account, r.tx);
+    });
+
+  const settle = (action: 'release' | 'refund', expect: string[]) =>
+    run(action, async () => {
+      const tx = await (await wallet()).settleOrder({ chainId: o!.chain_id, orderId: o!.id, buyer: o!.buyer_wallet as Address, action, expect }, setStep);
+      setStep('Confirmed. Updating the order…');
+      await sync(undefined, tx);
+    });
 
   const send = (e: FormEvent) => {
     e.preventDefault();
@@ -459,12 +510,14 @@ export function OrderPage({ id }: { id: string }) {
       </Card>
     );
 
+  const chain = CHAINS[o.chain_id];
   const isBuyer = o.buyer_id === me.id;
   const isExpert = o.expert_id === me.id;
   const isAdmin = me.role === 'admin';
   const open = ['paid', 'in_progress', 'delivered'].includes(o.status);
   const stepIdx = STEPS.findIndex(([s]) => s === o.status);
   const nameOf = (uid: string) => (uid === me.id ? 'You' : people[uid] || (uid === o.expert_id ? 'Expert' : uid === o.buyer_id ? 'Buyer' : 'PnL Profit support'));
+  const isOwner = !!owner && !!localStorage.getItem(WALLET_KEY) && owner.toLowerCase() === localStorage.getItem(WALLET_KEY)!.toLowerCase();
 
   return (
     <div className="space-y-6">
@@ -475,14 +528,38 @@ export function OrderPage({ id }: { id: string }) {
             <div className="text-xs text-slate-500">Order {o.id.slice(0, 8)} · {kindLabel(o.kind)} · {fmtDate(o.created_at)}</div>
             <h1 className="mt-1 text-2xl font-bold tracking-tight">{o.title}</h1>
           </div>
-          <OrderBadge status={o.status} />
+          <OrderBadge status={o.status === 'pending' ? 'awaiting payment' : o.status} />
         </div>
 
         {o.status === 'pending' ? (
-          <p className="mt-6 flex items-center gap-3 rounded-lg bg-bg-surface p-4 text-sm text-slate-600">
-            <span className="h-4 w-4 animate-spin rounded-full border-2 border-indigo-200 border-t-indigo-600" />
-            Waiting for the payment confirmation from Stripe…
-          </p>
+          isBuyer ? (
+            <div className="mt-6 rounded-xl border border-indigo-200 bg-indigo-50 p-5">
+              <div className="font-semibold text-ink">Pay {usdc(o.amount_cents)} with USDC on {chain?.name ?? 'Polygon'}</div>
+              <p className="mt-1 text-sm text-slate-600">
+                The USDC goes into the PnL Profit escrow contract, not to the expert. It is paid out only when you accept the delivery,
+                or refunded if the work is not delivered. You also need a few cents of POL for network fees.
+              </p>
+              {!chain?.escrow ? (
+                <p className="mt-4 text-sm font-medium text-amber-700">Crypto checkout opens soon.</p>
+              ) : !hasWallet() ? (
+                <p className="mt-4 text-sm text-slate-600">
+                  No browser wallet found. Install <a className="font-medium text-indigo-600" href="https://metamask.io" target="_blank" rel="noreferrer">MetaMask</a> or{' '}
+                  <a className="font-medium text-indigo-600" href="https://rabby.io" target="_blank" rel="noreferrer">Rabby</a>, or open this page inside your wallet app’s browser.
+                </p>
+              ) : (
+                <button type="button" onClick={pay} disabled={!!busy} className="btn-primary mt-4 disabled:opacity-60">
+                  {busy === 'pay' ? 'Paying…' : 'Connect wallet & pay'}
+                </button>
+              )}
+              {chain?.faucet && <p className="mt-3 text-xs text-slate-500">Testnet: get free test USDC at <a className="text-indigo-600" href={chain.faucet} target="_blank" rel="noreferrer">faucet.circle.com</a>.</p>}
+              <div className="mt-4 grid gap-1 text-xs text-slate-500 sm:grid-cols-2">
+                <div>Escrow: {chain?.escrow ? <a className="font-mono text-indigo-600" href={addrUrl(o.chain_id, chain.escrow)} target="_blank" rel="noreferrer">{short(chain.escrow)}</a> : '—'}</div>
+                <div>Expert wallet: <span className="font-mono">{o.seller_wallet ? short(o.seller_wallet) : '—'}</span></div>
+              </div>
+            </div>
+          ) : (
+            <p className="mt-6 rounded-lg bg-bg-surface p-4 text-sm text-slate-600">Waiting for the buyer’s payment.</p>
+          )
         ) : stepIdx >= 0 ? (
           <ol className="mt-6 grid grid-cols-4 gap-2">
             {STEPS.map(([s, label], i) => (
@@ -497,18 +574,30 @@ export function OrderPage({ id }: { id: string }) {
         <dl className="mt-6 grid gap-4 text-sm sm:grid-cols-3">
           <div>
             <dt className="text-slate-500">Price</dt>
-            <dd className="font-mono font-semibold text-ink">{money(o.amount_cents, o.currency)}</dd>
+            <dd className="font-mono font-semibold text-ink">{usdc(o.amount_cents)}</dd>
           </div>
           {(isExpert || isAdmin) && (
             <div>
-              <dt className="text-slate-500">Expert share (after {Math.round((o.fee_cents / o.amount_cents) * 100)}% fee)</dt>
-              <dd className="font-mono font-semibold text-ink">{money(o.amount_cents - o.fee_cents, o.currency)}</dd>
+              <dt className="text-slate-500">Expert share (after {o.fee_bps / 100}% fee)</dt>
+              <dd className="font-mono font-semibold text-ink">{usdc(o.amount_cents - o.fee_cents)}</dd>
             </div>
           )}
           <div>
             <dt className="text-slate-500">{isExpert ? 'Buyer' : 'Expert'}</dt>
             <dd className="font-semibold text-ink">{nameOf(isExpert ? o.buyer_id : o.expert_id)}</dd>
           </div>
+          {o.pay_tx && (
+            <div>
+              <dt className="text-slate-500">Payment</dt>
+              <dd><a className="font-mono text-indigo-600" href={txUrl(o.chain_id, o.pay_tx)} target="_blank" rel="noreferrer">{short(o.pay_tx)} ↗</a></dd>
+            </div>
+          )}
+          {o.settle_tx && (
+            <div>
+              <dt className="text-slate-500">{o.status === 'refunded' ? 'Refund' : 'Payout'}</dt>
+              <dd><a className="font-mono text-indigo-600" href={txUrl(o.chain_id, o.settle_tx)} target="_blank" rel="noreferrer">{short(o.settle_tx)} ↗</a></dd>
+            </div>
+          )}
         </dl>
 
         {o.requirements && (
@@ -534,30 +623,46 @@ export function OrderPage({ id }: { id: string }) {
               {busy === 'deliver' ? 'Saving…' : 'Mark as delivered'}
             </button>
           )}
-          {isBuyer && o.status === 'delivered' && (
+          {isBuyer && o.status === 'delivered' && o.buyer_wallet && (
             <button
               type="button"
               disabled={!!busy}
-              onClick={() => confirm('Accept the delivery? This releases the payment to the expert and cannot be undone.') && run('accept', () => payout('accept'))}
+              onClick={() => confirm('Accept the delivery? Your wallet will release the payment to the expert. This cannot be undone.') && settle('release', [o.buyer_wallet!])}
               className="btn-primary disabled:opacity-60"
             >
-              {busy === 'accept' ? 'Releasing…' : 'Accept delivery & release payment'}
+              {busy === 'release' ? 'Releasing…' : 'Accept delivery & release payment'}
             </button>
           )}
-          {isAdmin && open && (
+          {isExpert && open && o.buyer_wallet && o.seller_wallet && (
+            <button
+              type="button"
+              disabled={!!busy}
+              onClick={() => confirm('Refund the buyer in full from escrow? You will not be paid for this order.') && settle('refund', [o.seller_wallet!])}
+              className="rounded-lg border border-border-strong px-4 py-2 text-sm font-medium text-slate-600 hover:text-ink disabled:opacity-60"
+            >
+              {busy === 'refund' ? 'Refunding…' : 'Refund the buyer'}
+            </button>
+          )}
+          {isAdmin && !isExpert && open && o.buyer_wallet && (
             <>
-              <button type="button" disabled={!!busy} onClick={() => confirm('Release the expert share now?') && run('release', () => payout('release'))} className="btn-secondary disabled:opacity-60">
+              <button type="button" disabled={!!busy} onClick={() => confirm('Release the expert share now (escrow owner wallet)?') && settle('release', owner ? [owner] : [])} className="btn-secondary disabled:opacity-60">
                 {busy === 'release' ? 'Releasing…' : 'Admin: release payout'}
               </button>
-              <button type="button" disabled={!!busy} onClick={() => confirm('Refund the buyer in full?') && run('refund', () => payout('refund'))} className="rounded-lg border border-rose-200 px-4 py-2 text-sm font-medium text-rose-700 hover:bg-rose-50 disabled:opacity-60">
+              <button type="button" disabled={!!busy} onClick={() => confirm('Refund the buyer in full (escrow owner wallet)?') && settle('refund', owner ? [owner] : [])} className="rounded-lg border border-rose-200 px-4 py-2 text-sm font-medium text-rose-700 hover:bg-rose-50 disabled:opacity-60">
                 {busy === 'refund' ? 'Refunding…' : 'Admin: refund buyer'}
               </button>
             </>
           )}
         </div>
-        {isBuyer && o.status === 'delivered' && (
-          <p className="mt-3 text-xs text-slate-500">Not what was agreed? Say so in the messages; PnL Profit support can step in before the payment is released.</p>
+        {isAdmin && !isExpert && open && owner && !isOwner && (
+          <p className="mt-3 text-xs text-slate-500">Admin actions need the escrow owner wallet {short(owner)} connected.</p>
         )}
+        {isBuyer && o.status === 'delivered' && (
+          <p className="mt-3 text-xs text-slate-500">
+            Use the wallet that paid ({o.buyer_wallet ? short(o.buyer_wallet) : '—'}). Not what was agreed? Say so in the messages; PnL Profit support can step in before the payment is released.
+          </p>
+        )}
+        {step && <p className="mt-4 flex items-center gap-2 text-sm text-slate-600"><span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-indigo-200 border-t-indigo-600" />{step}</p>}
         {error && <ErrorNote>{error}</ErrorNote>}
       </Card>
 
@@ -604,24 +709,26 @@ interface OwnListing {
   updated_at: string;
 }
 
-interface Payouts {
+interface ExpertRow {
   slug: string;
-  payouts_enabled: boolean;
-  stripe_account_id: string | null;
+  payout_wallet: string | null;
 }
 
-export function SellDashboard({ userId, query }: { userId: string; query: URLSearchParams }) {
-  const [ex, setEx] = useState<Payouts | null | undefined>(undefined);
+export function SellDashboard({ userId }: { userId: string }) {
+  const [ex, setEx] = useState<ExpertRow | null | undefined>(undefined);
   const [listings, setListings] = useState<OwnListing[]>([]);
   const [sales, setSales] = useState<Order[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
   const [fee, setFee] = useState(1500);
+  const [wallet, setWallet] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState('');
 
   const load = useCallback(async () => {
-    const { data } = await supabase.from('experts').select('slug, payouts_enabled, stripe_account_id').eq('user_id', userId).maybeSingle();
-    setEx((data as Payouts) ?? null);
+    const { data } = await supabase.from('experts').select('slug, payout_wallet').eq('user_id', userId).maybeSingle();
+    setEx((data as ExpertRow) ?? null);
     if (!data) return;
+    setWallet(data.payout_wallet ?? '');
     const [{ data: l }, { data: s }, { data: st }] = await Promise.all([
       supabase.from('listings').select('*').eq('expert_id', userId).order('created_at', { ascending: false }),
       supabase.from('orders').select('*').eq('expert_id', userId).neq('status', 'pending').order('created_at', { ascending: false }),
@@ -632,42 +739,37 @@ export function SellDashboard({ userId, query }: { userId: string; query: URLSea
     if (st?.fee_bps != null) setFee(st.fee_bps);
   }, [userId]);
 
-  // Coming back from Stripe onboarding: re-check the account status once.
-  const back = query.get('payouts');
   useEffect(() => {
-    (async () => {
-      if (back) {
-        try {
-          await callFn('connect-onboarding', { refresh: true });
-        } catch {
-          /* status shows below */
-        }
-      }
-      load();
-    })();
-  }, [load, back]);
+    load();
+  }, [load]);
 
-  const setupPayouts = async () => {
+  const useConnected = async () => {
     setError('');
-    setBusy(true);
     try {
-      const { url } = await callFn<{ url: string }>('connect-onboarding', {});
-      window.location.href = url;
+      if (!window.ethereum) throw new Error('No browser wallet found. Paste your Polygon address instead.');
+      const [a] = (await window.ethereum.request({ method: 'eth_requestAccounts' })) as string[];
+      if (a) {
+        setWallet(a);
+        setSaved(false);
+      }
     } catch (err) {
-      setError((err as Error).message);
-      setBusy(false);
+      setError(walletError(err));
     }
   };
 
-  const refresh = async () => {
-    setBusy(true);
-    try {
-      await callFn('connect-onboarding', { refresh: true });
-      await load();
-    } catch (err) {
-      setError((err as Error).message);
+  const saveWallet = async (e: FormEvent) => {
+    e.preventDefault();
+    const w = wallet.trim();
+    if (w && !/^0x[0-9a-fA-F]{40}$/.test(w)) return setError('That is not a valid Polygon (EVM) address.');
+    setError('');
+    setSaving(true);
+    const { error: err } = await supabase.from('experts').update({ payout_wallet: w ? w.toLowerCase() : null }).eq('user_id', userId);
+    setSaving(false);
+    if (err) setError(err.message);
+    else {
+      setSaved(true);
+      load();
     }
-    setBusy(false);
   };
 
   if (ex === undefined) return <Spinner />;
@@ -690,15 +792,15 @@ export function SellDashboard({ userId, query }: { userId: string; query: URLSea
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-extrabold tracking-tight">Seller dashboard</h1>
-          <p className="mt-1 text-slate-600">PnL Profit keeps {fee / 100}% of each sale; the rest is paid to you when the buyer accepts.</p>
+          <p className="mt-1 text-slate-600">Buyers pay in USDC on Polygon into escrow. You receive {100 - fee / 100}% when they accept; PnL Profit keeps {fee / 100}%.</p>
         </div>
         <a href={`#/experts/${encodeURIComponent(ex.slug)}`} className="btn-secondary">View public profile</a>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
         {[
-          ['Paid out', money(earned)],
-          ['Held until accepted', money(held)],
+          ['Paid out', usdc(earned)],
+          ['In escrow', usdc(held)],
           ['Orders to work on', String(todo)],
         ].map(([k, v]) => (
           <div key={k} className="rounded-2xl border border-border-subtle bg-white p-5">
@@ -709,30 +811,24 @@ export function SellDashboard({ userId, query }: { userId: string; query: URLSea
       </div>
 
       <Card>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-semibold">Payouts</h2>
-            <p className="mt-1 text-sm text-slate-600">
-              {ex.payouts_enabled
-                ? 'Your Stripe account is ready. Buyers can purchase your published listings.'
-                : ex.stripe_account_id
-                  ? 'Stripe still needs a few details before you can be paid. Your listings cannot be bought until then.'
-                  : 'Connect a Stripe account to get paid. Your listings cannot be bought until this is done.'}
-            </p>
-          </div>
-          {ex.payouts_enabled ? (
-            <span className="inline-flex items-center rounded-full border border-green-200 bg-green-50 px-3 py-1 text-sm font-semibold text-green-700">Active</span>
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="text-lg font-semibold">Payout wallet</h2>
+          {ex.payout_wallet ? (
+            <span className="inline-flex items-center rounded-full border border-green-200 bg-green-50 px-2.5 py-0.5 text-xs font-semibold text-green-700">Set</span>
           ) : (
-            <div className="flex gap-2">
-              {ex.stripe_account_id && (
-                <button type="button" onClick={refresh} disabled={busy} className="btn-secondary disabled:opacity-60">Re-check</button>
-              )}
-              <button type="button" onClick={setupPayouts} disabled={busy} className="btn-primary disabled:opacity-60">
-                {busy ? 'Opening Stripe…' : ex.stripe_account_id ? 'Finish setup' : 'Set up payouts'}
-              </button>
-            </div>
+            <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">Needed to sell</span>
           )}
         </div>
+        <p className="mt-1 text-sm text-slate-600">
+          The Polygon address that receives your USDC. Use a self-custody wallet you control (MetaMask, Rabby, a hardware wallet); some exchanges do not
+          credit Polygon USDC deposits. A change applies to new orders only.
+        </p>
+        <form onSubmit={saveWallet} className="mt-4 flex flex-col gap-3 sm:flex-row">
+          <input value={wallet} onChange={(e) => { setWallet(e.target.value); setSaved(false); }} placeholder="0x…" spellCheck={false} className={`${inputCls} font-mono sm:flex-1`} />
+          <button type="button" onClick={useConnected} className="btn-secondary">Use connected wallet</button>
+          <button type="submit" disabled={saving} className="btn-primary disabled:opacity-60">{saving ? 'Saving…' : 'Save'}</button>
+        </form>
+        {saved && <p className="mt-2 text-sm text-green-700">Saved.</p>}
         {error && <ErrorNote>{error}</ErrorNote>}
       </Card>
 
@@ -749,7 +845,7 @@ export function SellDashboard({ userId, query }: { userId: string; query: URLSea
               <li key={l.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3">
                 <div className="min-w-0 flex-1">
                   <div className="truncate font-medium text-ink">{l.title}</div>
-                  <div className="text-xs text-slate-500">{kindLabel(l.kind)} · {money(l.price_cents)}</div>
+                  <div className="text-xs text-slate-500">{kindLabel(l.kind)} · {usdc(l.price_cents)}</div>
                 </div>
                 <span
                   className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold capitalize ${
@@ -888,7 +984,7 @@ export function ListingEditor({ userId, id }: { userId: string; id: string }) {
             <textarea value={f.body} maxLength={8000} rows={10} onChange={(e) => set({ body: e.target.value })} className={inputCls} />
           </Field>
           <div className="grid gap-5 sm:grid-cols-2">
-            <Field label="Price (USD)" hint={f.price && Number(f.price) >= 5 ? `You receive about ${money(Math.round(Number(f.price) * 100 * (1 - fee / 10000)))} after the ${fee / 100}% fee.` : 'From $5'}>
+            <Field label="Price (USD)" hint={f.price && Number(f.price) >= 5 ? `Paid in USDC. You receive about ${usdc(Math.round(Number(f.price) * 100 * (1 - fee / 10000)))} after the ${fee / 100}% fee.` : 'From $5'}>
               <input type="number" min={5} max={100000} step="0.01" value={f.price} onChange={(e) => set({ price: e.target.value })} className={inputCls} />
             </Field>
             <Field label="Delivery time (days)" hint="Leave empty for instant-access courses.">
@@ -968,7 +1064,7 @@ export function AdminOrders() {
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-2xl font-bold tracking-tight">Orders</h1>
-          <div className="text-sm text-slate-600">Fees earned: <b className="font-mono text-ink">{money(fees)}</b></div>
+          <div className="text-sm text-slate-600">Fees earned: <b className="font-mono text-ink">{usdc(fees)}</b></div>
         </div>
         {error && <ErrorNote>{error}</ErrorNote>}
         {!rows && !error && <Spinner />}
@@ -992,7 +1088,7 @@ export function AdminOrders() {
                       <div className="text-xs text-slate-500">{kindLabel(r.kind)} · {fmtDate(r.created_at)}</div>
                     </td>
                     <td className="py-3 pr-4 text-slate-600">{r.buyer_email} → {r.expert_name || '—'}</td>
-                    <td className="py-3 pr-4 font-mono">{money(r.amount_cents, r.currency)}</td>
+                    <td className="py-3 pr-4 font-mono">{usdc(r.amount_cents)}</td>
                     <td className="py-3"><OrderBadge status={r.status} /></td>
                   </tr>
                 ))}
@@ -1010,7 +1106,7 @@ export function AdminOrders() {
             <li key={l.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 py-3">
               <div className="min-w-0 flex-1">
                 <div className="truncate font-medium text-ink">{l.title}</div>
-                <div className="text-xs text-slate-500">{kindLabel(l.kind)} · {money(l.price_cents)} · {l.status}</div>
+                <div className="text-xs text-slate-500">{kindLabel(l.kind)} · {usdc(l.price_cents)} · {l.status}</div>
               </div>
               {l.status === 'published' && <a href={`#/l/${l.id}`} className="text-sm text-slate-500 hover:text-ink">View</a>}
               {l.status === 'suspended' ? (

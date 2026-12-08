@@ -1,13 +1,15 @@
--- pnlpro.fit, phase 3: listings, orders, order messages, payouts.
--- Run once in the Supabase SQL Editor, after the phase 2 migrations. Safe to re-run.
+-- pnlpro.fit, phase 3: listings, orders, order messages, crypto escrow payments.
+-- Run once in the Supabase SQL Editor, after the phase 2 migrations. Safe to re-run
+-- (also over the earlier Stripe draft of this file).
 --
--- Money flow ("separate charges and transfers"):
---   1. Buyer pays through Stripe Checkout; the charge lands on the platform account.
+-- Money flow (USDC on Polygon, PnlEscrow contract in /contracts):
+--   1. The buyer creates an order (create_order) and pays USDC from their own
+--      wallet into the escrow contract, keyed by the order id.
 --   2. The expert delivers (order messages).
---   3. The buyer accepts (or an admin releases), and an Edge Function transfers
---      amount - fee to the expert's connected Stripe account.
--- Orders are created and moved to paid / completed / refunded only by Edge
--- Functions using the service role, never directly by the browser.
+--   3. The buyer accepts by calling release() on the contract (or the contract
+--      owner releases or refunds); the contract pays the expert minus the fee.
+-- The site never holds keys. The sync-order Edge Function reads the contract
+-- and moves orders to paid / completed / refunded; the browser cannot.
 
 -- 1. Settings --------------------------------------------------------------------------
 create table if not exists public.platform_settings (
@@ -15,6 +17,8 @@ create table if not exists public.platform_settings (
   fee_bps   int not null default 1500 check (fee_bps between 0 and 5000),   -- 1500 = 15%
   currency  text not null default 'usd' check (currency ~ '^[a-z]{3}$')
 );
+-- Which chain new orders are paid on: 137 = Polygon, 80002 = Polygon Amoy testnet.
+alter table public.platform_settings add column if not exists chain_id int not null default 137 check (chain_id in (137, 80002));
 insert into public.platform_settings (id) values (1) on conflict (id) do nothing;
 alter table public.platform_settings enable row level security;
 drop policy if exists "settings: read" on public.platform_settings;
@@ -31,9 +35,10 @@ end; $$;
 revoke all on function public.admin_set_fee(int) from public, anon;
 grant execute on function public.admin_set_fee(int) to authenticated;
 
--- 2. Payout fields on experts (written only by Edge Functions) --------------------
-alter table public.experts add column if not exists stripe_account_id text;
-alter table public.experts add column if not exists payouts_enabled boolean not null default false;
+-- 2. Expert payout wallet (Polygon address the escrow pays out to) ----------------
+alter table public.experts add column if not exists payout_wallet text
+  check (payout_wallet is null or payout_wallet ~ '^0x[0-9a-fA-F]{40}$');
+grant update (payout_wallet) on public.experts to authenticated;
 
 -- Is this user a publicly listed, payout-ready expert? (used by policies and functions)
 create or replace function public.expert_is_listed(uid uuid) returns boolean
@@ -145,7 +150,7 @@ returns table (id uuid, kind text, title text, summary text, body text, price_ce
                expert_slug text, expert_name text, expert_avatar text, expert_headline text, payouts_ready boolean)
 language sql stable security definer set search_path = public as $$
   select l.id, l.kind, l.title, l.summary, l.body, l.price_cents, s.currency, l.delivery_days,
-         e.slug, p.display_name, p.avatar_url, e.headline, e.payouts_enabled
+         e.slug, p.display_name, p.avatar_url, e.headline, e.payout_wallet is not null
   from public.listings l
   join public.experts e on e.user_id = l.expert_id
   join public.profiles p on p.id = e.user_id
@@ -172,15 +177,20 @@ create table if not exists public.orders (
   currency              text not null,
   requirements          text check (char_length(requirements) <= 4000),
   status                public.order_status not null default 'pending',
-  stripe_session_id     text unique,
-  stripe_payment_intent text,
-  stripe_charge_id      text,
-  stripe_transfer_id    text,
   created_at            timestamptz not null default now(),
   paid_at               timestamptz,
   delivered_at          timestamptz,
   completed_at          timestamptz
 );
+-- Escrow fields (see the header).
+alter table public.orders add column if not exists fee_bps      int not null default 1500;
+alter table public.orders add column if not exists chain_id     int not null default 137;
+alter table public.orders add column if not exists seller_wallet text;
+alter table public.orders add column if not exists amount_units  bigint;     -- USDC, 6 decimals
+alter table public.orders add column if not exists buyer_wallet  text;       -- set when the payment is verified
+alter table public.orders add column if not exists pay_tx        text;
+alter table public.orders add column if not exists settle_tx     text;
+
 create index if not exists orders_buyer on public.orders (buyer_id, created_at desc);
 create index if not exists orders_expert on public.orders (expert_id, created_at desc);
 
@@ -198,6 +208,50 @@ language sql stable security definer set search_path = public as $$
          or public.is_admin();
 $$;
 grant execute on function public.order_participant(uuid) to authenticated;
+
+-- Buyer starts an order. Returns what the wallet needs to pay the escrow.
+-- Re-uses the buyer's unpaid order for the same listing from the last 24 hours.
+create or replace function public.create_order(p_listing uuid, p_requirements text default null)
+returns table (order_id uuid, seller_wallet text, amount_units bigint, chain_id int)
+language plpgsql security definer set search_path = public as $$
+declare
+  l public.listings%rowtype;
+  w text;
+  s public.platform_settings%rowtype;
+  oid uuid;
+begin
+  if auth.uid() is null then raise exception 'please sign in first' using errcode = '42501'; end if;
+  select * into l from public.listings where id = p_listing and status = 'published';
+  if not found or not public.expert_is_listed(l.expert_id) then
+    raise exception 'this listing is not available' using errcode = 'P0002';
+  end if;
+  if l.expert_id = auth.uid() then raise exception 'you cannot buy your own listing' using errcode = '22023'; end if;
+  if l.kind = 'membership' then raise exception 'memberships open soon' using errcode = '22023'; end if;
+  select payout_wallet into w from public.experts where user_id = l.expert_id;
+  if w is null then raise exception 'this expert has not set a payout wallet yet' using errcode = '22023'; end if;
+  select * into s from public.platform_settings where id = 1;
+
+  select o.id into oid from public.orders o
+   where o.buyer_id = auth.uid() and o.listing_id = l.id and o.status = 'pending'
+     and o.amount_cents = l.price_cents and o.seller_wallet = lower(w) and o.chain_id = s.chain_id
+     and o.created_at > now() - interval '24 hours'
+   order by o.created_at desc limit 1;
+  if oid is not null then
+    update public.orders set requirements = coalesce(left(p_requirements, 4000), requirements) where id = oid;
+  else
+    if (select count(*) from public.orders where buyer_id = auth.uid() and status = 'pending' and created_at > now() - interval '1 hour') >= 10 then
+      raise exception 'too many unpaid orders; please finish or wait a little' using errcode = '54000';
+    end if;
+    insert into public.orders (buyer_id, expert_id, listing_id, kind, title, amount_cents, fee_cents, fee_bps, currency,
+                               requirements, chain_id, seller_wallet, amount_units)
+    values (auth.uid(), l.expert_id, l.id, l.kind, l.title, l.price_cents, (l.price_cents * s.fee_bps) / 10000, s.fee_bps, s.currency,
+            left(p_requirements, 4000), s.chain_id, lower(w), l.price_cents::bigint * 10000)
+    returning id into oid;
+  end if;
+  return query select o.id, o.seller_wallet, o.amount_units, o.chain_id from public.orders o where o.id = oid;
+end; $$;
+revoke all on function public.create_order(uuid, text) from public, anon;
+grant execute on function public.create_order(uuid, text) to authenticated;
 
 -- Expert moves a paid order along.
 create or replace function public.expert_update_order(oid uuid, next_status public.order_status) returns void
@@ -269,3 +323,11 @@ language sql stable security definer set search_path = public as $$
   where o.id = oid and public.order_participant(oid);
 $$;
 grant execute on function public.order_people(uuid) to authenticated;
+
+-- 6. Clean-up from the earlier Stripe draft of this file (no-ops on a fresh run) ----
+alter table public.orders drop column if exists stripe_session_id;
+alter table public.orders drop column if exists stripe_payment_intent;
+alter table public.orders drop column if exists stripe_charge_id;
+alter table public.orders drop column if exists stripe_transfer_id;
+alter table public.experts drop column if exists stripe_account_id;
+alter table public.experts drop column if exists payouts_enabled;

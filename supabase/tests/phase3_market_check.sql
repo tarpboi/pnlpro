@@ -2,6 +2,7 @@
 -- Paste into Supabase SQL Editor and click Run, after 20261208000400_listings_orders.sql.
 -- It creates three throwaway users (an expert, a buyer, an outsider) and one
 -- paid order, runs the checks, deletes everything again, and prints PASS/FAIL.
+-- (Payments themselves happen on-chain; this checks who may do what in the database.)
 
 delete from public.orders where buyer_id in ('e5e5e5e5-0000-4000-8000-000000000005', 'f6f6f6f6-0000-4000-8000-000000000006');
 delete from auth.users where email in ('rls-test-ex@example.invalid', 'rls-test-buy@example.invalid', 'rls-test-out@example.invalid');
@@ -52,12 +53,17 @@ begin
     insert into rls_results values (2, 'Expert cannot create listings for another user', 'PASS');
   end;
 
-  -- 3 expert cannot mark their own payouts as ready
+  -- 3 expert can set a valid payout wallet, but not a malformed one
   begin
-    update public.experts set payouts_enabled = true where user_id = auth.uid();
-    insert into rls_results values (3, 'Expert cannot switch on their own payouts', 'FAIL');
+    update public.experts set payout_wallet = '0x00000000000000000000000000000000000000aa' where user_id = auth.uid();
+    begin
+      update public.experts set payout_wallet = 'not-a-wallet' where user_id = auth.uid();
+      insert into rls_results values (3, 'Expert payout wallet must be a valid address', 'FAIL');
+    exception when others then
+      insert into rls_results values (3, 'Expert payout wallet must be a valid address', 'PASS');
+    end;
   exception when others then
-    insert into rls_results values (3, 'Expert cannot switch on their own payouts', 'PASS');
+    insert into rls_results values (3, 'Expert can set a payout wallet: ' || sqlerrm, 'FAIL');
   end;
 
   -- 4 expert cannot complete (pay out) an order themselves
@@ -74,6 +80,14 @@ begin
     insert into rls_results values (5, 'Expert can mark their order delivered', 'PASS');
   exception when others then
     insert into rls_results values (5, 'Expert can mark their order delivered: ' || sqlerrm, 'FAIL');
+  end;
+
+  -- 20 expert cannot buy their own listing
+  begin
+    perform public.create_order((select id from public.listings where title = 'RLS test published listing'), null);
+    insert into rls_results values (20, 'Experts cannot buy their own listing', 'FAIL');
+  exception when others then
+    insert into rls_results values (20, 'Experts cannot buy their own listing', 'PASS');
   end;
 end $$;
 
@@ -108,6 +122,28 @@ begin
     insert into rls_results values (8, 'Buyer can read the order and message the expert', case when k = 1 then 'PASS' else 'FAIL' end);
   exception when others then
     insert into rls_results values (8, 'Buyer can read the order and message the expert: ' || sqlerrm, 'FAIL');
+  end;
+
+  -- 17 buyer can start an order; the price and wallet come from the listing, not the buyer
+  declare r record;
+  begin
+    select * into r from public.create_order((select id from public.listings where title = 'RLS test published listing'), 'Please build X');
+    insert into rls_results values (17, 'Buyer can start an order at the listed price',
+      case when r.amount_units = 250000000 and r.seller_wallet = '0x00000000000000000000000000000000000000aa' then 'PASS' else 'FAIL' end);
+    select count(*) into k from public.orders where buyer_id = auth.uid() and status = 'pending';
+    perform public.create_order((select id from public.listings where title = 'RLS test published listing'), null);
+    insert into rls_results values (18, 'Starting the same order twice re-uses it',
+      case when k = 1 and (select count(*) from public.orders where buyer_id = auth.uid() and status = 'pending') = 1 then 'PASS' else 'FAIL' end);
+  exception when others then
+    insert into rls_results values (17, 'Buyer can start an order: ' || sqlerrm, 'FAIL');
+  end;
+
+  -- 19 buyer cannot buy a draft listing
+  begin
+    perform public.create_order((select id from public.listings where title = 'RLS test draft listing' limit 1), null);
+    insert into rls_results values (19, 'Draft listings cannot be bought', 'FAIL');
+  exception when others then
+    insert into rls_results values (19, 'Draft listings cannot be bought', 'PASS');
   end;
 
   -- 9 buyer cannot create listings (not an expert)
@@ -179,7 +215,7 @@ end $$;
 
 reset role;
 select set_config('request.jwt.claims', '', false);
-delete from public.orders where id = 'b8b8b8b8-0000-4000-8000-000000000008';
+delete from public.orders where buyer_id in ('e5e5e5e5-0000-4000-8000-000000000005', 'f6f6f6f6-0000-4000-8000-000000000006');
 delete from auth.users where email in ('rls-test-ex@example.invalid', 'rls-test-buy@example.invalid', 'rls-test-out@example.invalid');
 
 select n as "#", test, result from rls_results order by n;

@@ -84,7 +84,7 @@ export function AccountApp() {
   else if (route.name === 'admin-orders') page = <AdminOrders />;
   else if (route.name === 'orders') page = <MyOrders userId={session.user.id} />;
   else if (route.name === 'order') page = <OrderPage key={route.id} id={route.id} />;
-  else if (route.name === 'sell') page = <SellDashboard userId={session.user.id} query={route.query} />;
+  else if (route.name === 'sell') page = <SellDashboard userId={session.user.id} />;
   else if (route.name === 'listing-edit') page = <ListingEditor key={route.id} userId={session.user.id} id={route.id} />;
   else page = <Account session={session} />;
 

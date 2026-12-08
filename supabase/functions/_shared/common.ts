@@ -1,16 +1,9 @@
 // Shared helpers for pnlpro.fit Edge Functions.
-// Secrets (set in Supabase dashboard -> Edge Functions -> Secrets):
-//   STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET. SUPABASE_URL and
-//   SUPABASE_SERVICE_ROLE_KEY are provided by Supabase automatically.
-import Stripe from 'npm:stripe@17.4.0';
+// SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase automatically.
+// Optional secrets: POLYGON_RPC, AMOY_RPC (defaults are public endpoints).
 import { createClient, type SupabaseClient, type User } from 'npm:@supabase/supabase-js@2.47.10';
 
 export const SITE_URL = Deno.env.get('SITE_URL') ?? 'https://pnlpro.fit';
-
-export const stripe = new Stripe(Deno.env.get('STRIPE_SECRET_KEY') ?? '', {
-  apiVersion: '2024-11-20.acacia',
-  httpClient: Stripe.createFetchHttpClient(),
-});
 
 /** Service-role client: bypasses RLS. Only use after checking who the caller is. */
 export const admin: SupabaseClient = createClient(
