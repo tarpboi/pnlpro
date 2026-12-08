@@ -48,6 +48,7 @@ export function Nav() {
 
         <div className="flex items-center gap-2">
           <div className="hidden sm:block"><LangToggle /></div>
+          <a href="/app/" className="hidden sm:inline-flex rounded-lg px-3 py-2 text-sm font-medium text-ink hover:bg-slate-100">{h.signIn}</a>
           <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="btn-secondary hidden sm:inline-flex" aria-label={t.nav.github}>
             <GitHubIcon />
             <span className="hidden xl:inline">{t.nav.github}</span>
@@ -81,6 +82,7 @@ export function Nav() {
             ))}
             <div className="mt-2 flex items-center gap-2 border-t border-border-subtle pt-4">
               <LangToggle full />
+              <a href="/app/" className="btn-primary">{h.signIn}</a>
               <a href={GITHUB_URL} target="_blank" rel="noreferrer" className="btn-secondary">
                 <GitHubIcon />
                 <span>{t.nav.github}</span>
