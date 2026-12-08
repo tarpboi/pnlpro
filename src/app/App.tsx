@@ -4,28 +4,41 @@ import { supabase, APP_URL, enabledProviders, type Profile, type Role } from './
 import { Avatar, Card, ErrorNote, Field, RoleBadge, Spinner, StatusBadge, inputCls } from './ui';
 import { ApplyForm, ExpertEditor, ExpertsDirectory, ExpertPage, type Application } from './experts';
 import { AdminApplications } from './adminApplications';
+import { AdminOrders, ListingEditor, ListingPage, Marketplace, MyOrders, OrderPage, RETURN_KEY, SellDashboard } from './market';
 
-// Hash routes: #/ (account), #/admin, #/admin/applications, #/apply, #/expert,
-// #/experts (public), #/experts/<slug> (public).
+// Hash routes: #/ (account), #/admin, #/admin/applications, #/admin/orders,
+// #/apply, #/expert, #/orders, #/orders/<id>, #/sell, #/sell/<id|new>,
+// and public: #/experts, #/experts/<slug>, #/market, #/l/<listing id>.
 type Route =
   | { name: 'account' }
   | { name: 'admin' }
   | { name: 'admin-apps' }
+  | { name: 'admin-orders' }
   | { name: 'apply' }
   | { name: 'expert-edit' }
   | { name: 'experts' }
-  | { name: 'expert'; slug: string };
+  | { name: 'expert'; slug: string }
+  | { name: 'market' }
+  | { name: 'listing'; id: string }
+  | { name: 'orders' }
+  | { name: 'order'; id: string }
+  | { name: 'sell'; query: URLSearchParams }
+  | { name: 'listing-edit'; id: string };
 
 function parseRoute(): Route {
-  const h = window.location.hash.replace(/^#\/?/, '');
-  const [a, b] = h.split('/');
-  if (a === 'admin') return b === 'applications' ? { name: 'admin-apps' } : { name: 'admin' };
+  const [path, qs = ''] = window.location.hash.replace(/^#\/?/, '').split('?');
+  const [a, b] = path.split('/');
+  if (a === 'admin') return b === 'applications' ? { name: 'admin-apps' } : b === 'orders' ? { name: 'admin-orders' } : { name: 'admin' };
   if (a === 'apply') return { name: 'apply' };
   if (a === 'expert') return { name: 'expert-edit' };
   if (a === 'experts') return b ? { name: 'expert', slug: decodeURIComponent(b) } : { name: 'experts' };
+  if (a === 'market') return { name: 'market' };
+  if (a === 'l' && b) return { name: 'listing', id: b };
+  if (a === 'orders') return b ? { name: 'order', id: b } : { name: 'orders' };
+  if (a === 'sell') return b ? { name: 'listing-edit', id: b } : { name: 'sell', query: new URLSearchParams(qs) };
   return { name: 'account' };
 }
-const PUBLIC_ROUTES = new Set<Route['name']>(['experts', 'expert']);
+const WIDE_ROUTES = new Set<Route['name']>(['experts', 'expert', 'market', 'listing', 'admin-apps', 'admin-orders', 'sell']);
 
 export function AccountApp() {
   const [session, setSession] = useState<Session | null>(null);
@@ -37,7 +50,15 @@ export function AccountApp() {
       setSession(data.session);
       setReady(true);
     });
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => setSession(s));
+    const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
+      setSession(s);
+      // Back to the page the visitor was on when they chose "Sign in to buy".
+      const back = localStorage.getItem(RETURN_KEY);
+      if (event === 'SIGNED_IN' && s && back) {
+        localStorage.removeItem(RETURN_KEY);
+        if (back.startsWith('#/')) window.location.hash = back;
+      }
+    });
     const onHash = () => {
       setRoute(parseRoute());
       window.scrollTo(0, 0);
@@ -53,14 +74,21 @@ export function AccountApp() {
   if (!ready) page = <Spinner />;
   else if (route.name === 'experts') page = <ExpertsDirectory />;
   else if (route.name === 'expert') page = <ExpertPage slug={route.slug} />;
+  else if (route.name === 'market') page = <Marketplace />;
+  else if (route.name === 'listing') page = <ListingPage key={route.id} id={route.id} />;
   else if (!session) page = <div className="mx-auto max-w-md"><SignIn /></div>;
   else if (route.name === 'admin') page = <AdminUsers />;
   else if (route.name === 'admin-apps') page = <AdminApplications />;
   else if (route.name === 'apply') page = <ApplyForm />;
   else if (route.name === 'expert-edit') page = <ExpertEditor userId={session.user.id} />;
+  else if (route.name === 'admin-orders') page = <AdminOrders />;
+  else if (route.name === 'orders') page = <MyOrders userId={session.user.id} />;
+  else if (route.name === 'order') page = <OrderPage key={route.id} id={route.id} />;
+  else if (route.name === 'sell') page = <SellDashboard userId={session.user.id} query={route.query} />;
+  else if (route.name === 'listing-edit') page = <ListingEditor key={route.id} userId={session.user.id} id={route.id} />;
   else page = <Account session={session} />;
 
-  const wide = PUBLIC_ROUTES.has(route.name) || route.name === 'admin-apps';
+  const wide = WIDE_ROUTES.has(route.name) && route.name !== 'expert';
   return (
     <div className="min-h-screen">
       <TopBar session={session} />
@@ -78,8 +106,9 @@ function TopBar({ session }: { session: Session | null }) {
           <span>PnL Profit</span>
         </a>
         <nav className="flex items-center gap-1 text-sm text-slate-600">
-          <a href="#/experts" className="rounded-lg px-3 py-2 hover:bg-slate-100 hover:text-ink">Experts</a>
-          <a href="/encyclopedia/" className="hidden rounded-lg px-3 py-2 hover:bg-slate-100 hover:text-ink sm:inline-block">Encyclopedia</a>
+          <a href="#/market" className="rounded-lg px-3 py-2 hover:bg-slate-100 hover:text-ink">Marketplace</a>
+          <a href="#/experts" className="hidden rounded-lg px-3 py-2 hover:bg-slate-100 hover:text-ink sm:inline-block">Experts</a>
+          <a href="/encyclopedia/" className="hidden rounded-lg px-3 py-2 hover:bg-slate-100 hover:text-ink md:inline-block">Encyclopedia</a>
           {session ? (
             <>
               <a href="#/" className="rounded-lg px-3 py-2 hover:bg-slate-100 hover:text-ink">Account</a>
@@ -269,6 +298,19 @@ function Account({ session }: { session: Session }) {
         </form>
       </Card>
 
+      <Card>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold">Purchases</h2>
+            <p className="mt-1 text-sm text-slate-600">Builds, courses and workshops you bought, with their messages.</p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <a href="#/orders" className="btn-secondary">Your orders</a>
+            <a href="#/market" className="btn-primary">Marketplace</a>
+          </div>
+        </div>
+      </Card>
+
       <ExpertCard role={profile.role} pending={pending} lastRejected={lastRejected} onWithdraw={withdraw} />
 
       {profile.role === 'admin' && (
@@ -277,6 +319,7 @@ function Account({ session }: { session: Session }) {
           <p className="mt-1 text-sm text-slate-600">Review expert applications and manage users.</p>
           <div className="mt-4 flex flex-wrap gap-3">
             <a href="#/admin/applications" className="btn-primary">Review applications</a>
+            <a href="#/admin/orders" className="btn-secondary">Orders & listings</a>
             <a href="#/admin" className="btn-secondary">Users & roles</a>
           </div>
         </Card>
@@ -292,8 +335,8 @@ function ExpertCard({ role, pending, lastRejected, onWithdraw }: { role: Role; p
         <h2 className="text-lg font-semibold">Your expert profile</h2>
         <p className="mt-1 text-sm text-slate-600">You are an approved expert. Keep your public profile up to date.</p>
         <div className="mt-4 flex flex-wrap gap-3">
-          <a href="#/expert" className="btn-primary">Edit expert profile</a>
-          <a href="#/experts" className="btn-secondary">View the directory</a>
+          <a href="#/sell" className="btn-primary">Seller dashboard</a>
+          <a href="#/expert" className="btn-secondary">Edit expert profile</a>
         </div>
       </Card>
     );

@@ -34,3 +34,23 @@ export async function enabledProviders(): Promise<Record<string, boolean>> {
 
 /** Where sign-in links and OAuth return to. */
 export const APP_URL = `${window.location.origin}/app/`;
+
+/** Call an Edge Function; returns its JSON, or throws an Error with its message. */
+export async function callFn<T = Record<string, unknown>>(name: string, body: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase.functions.invoke(name, { body });
+  if (error) {
+    let msg = error.message;
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const j = await (error as any).context?.json?.();
+      if (j?.error) msg = j.error;
+    } catch {
+      /* keep the generic message */
+    }
+    throw new Error(msg);
+  }
+  return data as T;
+}
+
+export const money = (cents: number, currency = 'usd') =>
+  new Intl.NumberFormat('en-US', { style: 'currency', currency: currency.toUpperCase(), maximumFractionDigits: cents % 100 ? 2 : 0 }).format(cents / 100);

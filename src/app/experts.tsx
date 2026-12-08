@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { ExpertListings } from './market';
 import { supabase } from './supabase';
 import { Avatar, BackLink, Card, Chips, ErrorNote, Field, MARKETS, OFFERINGS, SafeLink, Spinner, Tag, inputCls } from './ui';
 
@@ -352,10 +353,11 @@ export function ExpertPage({ slug }: { slug: string }) {
                 <div className="mt-2 flex flex-col gap-1.5">{x.links.map((l) => <SafeLink key={l} url={l} />)}</div>
               </div>
             )}
-            <div className="rounded-lg bg-indigo-50 p-3 text-xs text-indigo-900">Buying services opens soon. Education and software only, not personal investment advice.</div>
+            <div className="rounded-lg bg-indigo-50 p-3 text-xs text-indigo-900">Education and software only, not personal investment advice.</div>
           </div>
         </div>
       </Card>
+      <ExpertListings slug={x.slug} />
     </div>
   );
 }
