@@ -432,13 +432,16 @@ import Lenis from 'lenis';
   document.head.appendChild(railCss);
 
   // ----------------------------------------------------------- ticker ----
-  let tickerOn = false;
+  // The page (React) may replace the ticker element after we attach; follow it.
+  let tickerEl = null, tickerStarted = false, tickerRender = () => {};
   function findTicker() {
-    if (tickerOn) return;
     const el = document.querySelector('[data-ticker]');
-    if (el) { tickerOn = true; ticker(el); }
+    if (!el || el === tickerEl) return;
+    tickerEl = el;
+    el.classList.add('pnl-ticker');
+    if (!tickerStarted) { tickerStarted = true; ticker(); } else tickerRender();
   }
-  function ticker(el) {
+  function ticker() {
     const syms = ['BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'DOGE', 'ADA', 'AVAX', 'LINK', 'TON', 'SUI', 'PEPE'];
     const last = {};
     const css = document.createElement('style');
@@ -449,8 +452,9 @@ import Lenis from 'lenis';
 @keyframes pnl-tk{to{transform:translateX(-50%)}}
 @media (prefers-reduced-motion:reduce){.pnl-ticker .tr{animation:none}}`;
     document.head.appendChild(css);
-    el.classList.add('pnl-ticker');
     const render = () => {
+      const el = tickerEl;
+      if (!el) return;
       const items = syms.map((s) => {
         const d = last[s];
         if (!d) return `<span>${s}<b>…</b></span>`;
@@ -460,6 +464,7 @@ import Lenis from 'lenis';
       }).join('');
       el.innerHTML = `<span class="live">● LIVE</span><div class="tr">${items}${items}</div>`;
     };
+    tickerRender = render;
     render();
     let dirty = false;
     const streams = syms.map((s) => (s === 'PEPE' ? 'pepeusdt' : s.toLowerCase() + 'usdt') + '@miniTicker').join('/');
