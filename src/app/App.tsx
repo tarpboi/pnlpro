@@ -1,14 +1,36 @@
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase, APP_URL, enabledProviders, type Profile, type Role } from './supabase';
+import { Avatar, Card, ErrorNote, Field, RoleBadge, Spinner, StatusBadge, inputCls } from './ui';
+import { ApplyForm, ExpertEditor, ExpertsDirectory, ExpertPage, type Application } from './experts';
+import { AdminApplications } from './adminApplications';
 
-type View = 'account' | 'admin';
-const viewFromHash = (): View => (window.location.hash === '#/admin' ? 'admin' : 'account');
+// Hash routes: #/ (account), #/admin, #/admin/applications, #/apply, #/expert,
+// #/experts (public), #/experts/<slug> (public).
+type Route =
+  | { name: 'account' }
+  | { name: 'admin' }
+  | { name: 'admin-apps' }
+  | { name: 'apply' }
+  | { name: 'expert-edit' }
+  | { name: 'experts' }
+  | { name: 'expert'; slug: string };
+
+function parseRoute(): Route {
+  const h = window.location.hash.replace(/^#\/?/, '');
+  const [a, b] = h.split('/');
+  if (a === 'admin') return b === 'applications' ? { name: 'admin-apps' } : { name: 'admin' };
+  if (a === 'apply') return { name: 'apply' };
+  if (a === 'expert') return { name: 'expert-edit' };
+  if (a === 'experts') return b ? { name: 'expert', slug: decodeURIComponent(b) } : { name: 'experts' };
+  return { name: 'account' };
+}
+const PUBLIC_ROUTES = new Set<Route['name']>(['experts', 'expert']);
 
 export function AccountApp() {
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(false);
-  const [view, setView] = useState<View>(viewFromHash());
+  const [route, setRoute] = useState<Route>(parseRoute());
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -16,7 +38,10 @@ export function AccountApp() {
       setReady(true);
     });
     const { data: sub } = supabase.auth.onAuthStateChange((_event, s) => setSession(s));
-    const onHash = () => setView(viewFromHash());
+    const onHash = () => {
+      setRoute(parseRoute());
+      window.scrollTo(0, 0);
+    };
     window.addEventListener('hashchange', onHash);
     return () => {
       sub.subscription.unsubscribe();
@@ -24,12 +49,22 @@ export function AccountApp() {
     };
   }, []);
 
+  let page;
+  if (!ready) page = <Spinner />;
+  else if (route.name === 'experts') page = <ExpertsDirectory />;
+  else if (route.name === 'expert') page = <ExpertPage slug={route.slug} />;
+  else if (!session) page = <div className="mx-auto max-w-md"><SignIn /></div>;
+  else if (route.name === 'admin') page = <AdminUsers />;
+  else if (route.name === 'admin-apps') page = <AdminApplications />;
+  else if (route.name === 'apply') page = <ApplyForm />;
+  else if (route.name === 'expert-edit') page = <ExpertEditor userId={session.user.id} />;
+  else page = <Account session={session} />;
+
+  const wide = PUBLIC_ROUTES.has(route.name) || route.name === 'admin-apps';
   return (
     <div className="min-h-screen bg-bg-surface">
       <TopBar session={session} />
-      <main className="mx-auto w-full max-w-3xl px-6 py-10 sm:py-16">
-        {!ready ? <Spinner /> : !session ? <div className="mx-auto max-w-md"><SignIn /></div> : view === 'admin' ? <AdminPanel /> : <Account session={session} />}
-      </main>
+      <main className={`mx-auto w-full px-6 py-10 sm:py-14 ${wide ? 'max-w-6xl' : 'max-w-3xl'}`}>{page}</main>
     </div>
   );
 }
@@ -43,15 +78,17 @@ function TopBar({ session }: { session: Session | null }) {
           <span>PnL Profit</span>
         </a>
         <nav className="flex items-center gap-1 text-sm text-slate-600">
+          <a href="#/experts" className="rounded-lg px-3 py-2 hover:bg-slate-100 hover:text-ink">Experts</a>
           <a href="/encyclopedia/" className="hidden rounded-lg px-3 py-2 hover:bg-slate-100 hover:text-ink sm:inline-block">Encyclopedia</a>
-          {session && (
-            <button
-              type="button"
-              onClick={() => supabase.auth.signOut()}
-              className="rounded-lg px-3 py-2 font-medium hover:bg-slate-100 hover:text-ink"
-            >
-              Sign out
-            </button>
+          {session ? (
+            <>
+              <a href="#/" className="rounded-lg px-3 py-2 hover:bg-slate-100 hover:text-ink">Account</a>
+              <button type="button" onClick={() => supabase.auth.signOut()} className="rounded-lg px-3 py-2 font-medium hover:bg-slate-100 hover:text-ink">
+                Sign out
+              </button>
+            </>
+          ) : (
+            <a href="#/" className="btn-primary ml-1 px-4 py-2">Sign in</a>
           )}
         </nav>
       </div>
@@ -75,10 +112,7 @@ function SignIn() {
     e.preventDefault();
     setError('');
     setState('sending');
-    const { error: err } = await supabase.auth.signInWithOtp({
-      email: email.trim(),
-      options: { emailRedirectTo: APP_URL },
-    });
+    const { error: err } = await supabase.auth.signInWithOtp({ email: email.trim(), options: { emailRedirectTo: APP_URL } });
     if (err) {
       setError(friendly(err.message));
       setState('idle');
@@ -123,16 +157,7 @@ function SignIn() {
           )}
           <form onSubmit={sendLink} className={`space-y-3 ${googleOn ? '' : 'mt-8'}`}>
             <label className="block text-sm font-medium text-ink" htmlFor="email">Email</label>
-            <input
-              id="email"
-              type="email"
-              required
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
-              className="w-full rounded-lg border border-border-strong bg-white px-3.5 py-2.5 text-ink shadow-sm outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100"
-            />
+            <input id="email" type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" className={inputCls} />
             <button type="submit" disabled={state === 'sending'} className="btn-primary w-full py-3 disabled:opacity-60">
               {state === 'sending' ? 'Sending…' : 'Email me a sign-in link'}
             </button>
@@ -140,7 +165,7 @@ function SignIn() {
         </>
       )}
 
-      {error && <p className="mt-4 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
+      {error && <ErrorNote>{error}</ErrorNote>}
       <p className="mt-8 text-xs leading-relaxed text-slate-500">
         Educational content only, not financial advice. By signing in you agree to receive a one-time sign-in email.
       </p>
@@ -158,6 +183,7 @@ function friendly(msg: string): string {
 
 function Account({ session }: { session: Session }) {
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [apps, setApps] = useState<Application[]>([]);
   const [name, setName] = useState('');
   const [country, setCountry] = useState('');
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
@@ -172,6 +198,12 @@ function Account({ session }: { session: Session }) {
     setProfile(data as Profile);
     setName(data.display_name ?? '');
     setCountry(data.country ?? '');
+    const { data: a } = await supabase
+      .from('expert_applications')
+      .select('id, headline, status, admin_note, created_at, reviewed_at')
+      .order('created_at', { ascending: false })
+      .limit(5);
+    setApps((a ?? []) as Application[]);
   }, [session.user.id]);
 
   useEffect(() => {
@@ -194,8 +226,17 @@ function Account({ session }: { session: Session }) {
     }
   };
 
+  const withdraw = async (id: string) => {
+    const { error: err } = await supabase.rpc('withdraw_application', { app_id: id });
+    if (err) setError(err.message);
+    load();
+  };
+
   if (error && !profile) return <Card><p className="text-rose-700">Could not load your profile: {error}</p></Card>;
   if (!profile) return <Spinner />;
+
+  const pending = apps.find((a) => a.status === 'pending');
+  const lastRejected = !pending ? apps.find((a) => a.status === 'rejected') : undefined;
 
   return (
     <div className="space-y-6">
@@ -212,7 +253,7 @@ function Account({ session }: { session: Session }) {
         </div>
 
         <form onSubmit={save} className="mt-8 grid gap-5 sm:grid-cols-[1fr_140px]">
-          <Field label="Display name">
+          <Field label="Display name" hint="Shown on your public expert profile if you become an expert.">
             <input value={name} maxLength={80} onChange={(e) => { setName(e.target.value); setStatus('idle'); }} className={inputCls} />
           </Field>
           <Field label="Country (2 letters)">
@@ -228,27 +269,68 @@ function Account({ session }: { session: Session }) {
         </form>
       </Card>
 
+      <ExpertCard role={profile.role} pending={pending} lastRejected={lastRejected} onWithdraw={withdraw} />
+
       {profile.role === 'admin' && (
         <Card>
           <h2 className="text-lg font-semibold">Admin</h2>
-          <p className="mt-1 text-sm text-slate-600">Manage users and roles.</p>
-          <a href="#/admin" className="btn-secondary mt-4">Open the admin panel →</a>
+          <p className="mt-1 text-sm text-slate-600">Review expert applications and manage users.</p>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <a href="#/admin/applications" className="btn-primary">Review applications</a>
+            <a href="#/admin" className="btn-secondary">Users & roles</a>
+          </div>
         </Card>
       )}
-
-      <Card>
-        <h2 className="text-lg font-semibold">Coming next</h2>
-        <ul className="mt-3 space-y-2 text-sm text-slate-600">
-          <li>• Apply to become an expert and sell bot builds, courses and workshops.</li>
-          <li>• Browse experts and buy their services.</li>
-          <li>• Memberships with members-only guides and group calls.</li>
-        </ul>
-      </Card>
     </div>
   );
 }
 
-// ------------------------------------------------------------------ admin ----
+function ExpertCard({ role, pending, lastRejected, onWithdraw }: { role: Role; pending?: Application; lastRejected?: Application; onWithdraw: (id: string) => void }) {
+  if (role === 'expert') {
+    return (
+      <Card>
+        <h2 className="text-lg font-semibold">Your expert profile</h2>
+        <p className="mt-1 text-sm text-slate-600">You are an approved expert. Keep your public profile up to date.</p>
+        <div className="mt-4 flex flex-wrap gap-3">
+          <a href="#/expert" className="btn-primary">Edit expert profile</a>
+          <a href="#/experts" className="btn-secondary">View the directory</a>
+        </div>
+      </Card>
+    );
+  }
+  if (pending) {
+    return (
+      <Card>
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-lg font-semibold">Your expert application</h2>
+          <StatusBadge status="pending" />
+        </div>
+        <p className="mt-2 text-sm text-slate-600">
+          “{pending.headline}”, submitted {new Date(pending.created_at).toLocaleDateString()}. We review applications by hand and will update you here.
+        </p>
+        <button type="button" onClick={() => onWithdraw(pending.id)} className="mt-4 text-sm font-medium text-rose-600 hover:text-rose-700">
+          Withdraw application
+        </button>
+      </Card>
+    );
+  }
+  return (
+    <Card className="bg-gradient-to-br from-white to-indigo-50/60">
+      <h2 className="text-lg font-semibold">Become an expert</h2>
+      <p className="mt-1 text-sm text-slate-600">
+        Sell bot and strategy builds, courses, workshops or a membership to traders who read PnL Profit.
+      </p>
+      {lastRejected && (
+        <div className="mt-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">
+          Your last application was not approved{lastRejected.admin_note ? `: ${lastRejected.admin_note}` : '.'} You can apply again.
+        </div>
+      )}
+      <a href="#/apply" className="btn-primary mt-4">Apply to become an expert</a>
+    </Card>
+  );
+}
+
+// ------------------------------------------------------------- admin users ----
 
 interface AdminRow {
   id: string;
@@ -258,7 +340,7 @@ interface AdminRow {
   created_at: string;
 }
 
-function AdminPanel() {
+function AdminUsers() {
   const [rows, setRows] = useState<AdminRow[] | null>(null);
   const [error, setError] = useState('');
   const [me, setMe] = useState<string | null>(null);
@@ -285,8 +367,11 @@ function AdminPanel() {
     <div className="space-y-6">
       <a href="#/" className="text-sm font-medium text-indigo-600 hover:text-indigo-700">← Your account</a>
       <Card>
-        <h1 className="text-2xl font-bold tracking-tight">Users</h1>
-        {error && <p className="mt-4 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{error}</p>}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-2xl font-bold tracking-tight">Users</h1>
+          <a href="#/admin/applications" className="btn-secondary">Expert applications →</a>
+        </div>
+        {error && <ErrorNote>{error}</ErrorNote>}
         {!rows && !error && <Spinner />}
         {rows && (
           <div className="mt-6 overflow-x-auto">
@@ -307,12 +392,7 @@ function AdminPanel() {
                     </td>
                     <td className="py-3 pr-4 text-slate-600">{new Date(r.created_at).toLocaleDateString()}</td>
                     <td className="py-3">
-                      <select
-                        value={r.role}
-                        disabled={r.id === me}
-                        onChange={(e) => setRole(r.id, e.target.value as Role)}
-                        className="rounded-lg border border-border-strong bg-white px-2 py-1.5 text-ink disabled:opacity-60"
-                      >
+                      <select value={r.role} disabled={r.id === me} onChange={(e) => setRole(r.id, e.target.value as Role)} className="rounded-lg border border-border-strong bg-white px-2 py-1.5 text-ink disabled:opacity-60">
                         <option value="member">Member</option>
                         <option value="expert">Expert</option>
                         <option value="admin">Admin</option>
@@ -325,51 +405,6 @@ function AdminPanel() {
           </div>
         )}
       </Card>
-    </div>
-  );
-}
-
-// -------------------------------------------------------------- shared UI ----
-
-const inputCls =
-  'w-full rounded-lg border border-border-strong bg-white px-3.5 py-2.5 text-ink shadow-sm outline-none focus:border-indigo-500 focus:ring-4 focus:ring-indigo-100';
-
-function Card({ children }: { children: ReactNode }) {
-  return <section className="rounded-2xl border border-border-subtle bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.05)] sm:p-8">{children}</section>;
-}
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <label className="block">
-      <span className="mb-1.5 block text-sm font-medium text-ink">{label}</span>
-      {children}
-    </label>
-  );
-}
-
-function RoleBadge({ role }: { role: Role }) {
-  const cls =
-    role === 'admin'
-      ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
-      : role === 'expert'
-        ? 'bg-green-50 text-green-700 border-green-200'
-        : 'bg-slate-50 text-slate-700 border-slate-200';
-  return <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold capitalize ${cls}`}>{role}</span>;
-}
-
-function Avatar({ name, url }: { name: string; url: string | null }) {
-  if (url) return <img src={url} alt="" className="h-14 w-14 shrink-0 rounded-full object-cover" referrerPolicy="no-referrer" />;
-  return (
-    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-indigo-600 text-xl font-bold text-white">
-      {name.trim().charAt(0).toUpperCase()}
-    </div>
-  );
-}
-
-function Spinner() {
-  return (
-    <div className="flex justify-center py-16" role="status" aria-label="Loading">
-      <span className="h-8 w-8 animate-spin rounded-full border-4 border-indigo-200 border-t-indigo-600" />
     </div>
   );
 }
