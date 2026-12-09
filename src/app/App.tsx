@@ -4,14 +4,16 @@ import { supabase, APP_URL, enabledProviders, type Profile, type Role } from './
 import { Avatar, Card, ErrorNote, Field, RoleBadge, Spinner, StatusBadge, inputCls } from './ui';
 import { ApplyForm, ExpertEditor, ExpertsDirectory, ExpertPage, type Application } from './experts';
 import { AdminApplications } from './adminApplications';
+import { AdminOverview, AdminUsers } from './admin';
 import { AdminOrders, ListingEditor, ListingPage, Marketplace, MyOrders, OrderPage, RETURN_KEY, SellDashboard } from './market';
 
-// Hash routes: #/ (account), #/admin, #/admin/applications, #/admin/orders,
+// Hash routes: #/ (account), #/admin, #/admin/users, #/admin/applications, #/admin/orders,
 // #/apply, #/expert, #/orders, #/orders/<id>, #/sell, #/sell/<id|new>,
 // and public: #/experts, #/experts/<slug>, #/market, #/l/<listing id>.
 type Route =
   | { name: 'account' }
   | { name: 'admin' }
+  | { name: 'admin-users' }
   | { name: 'admin-apps' }
   | { name: 'admin-orders' }
   | { name: 'apply' }
@@ -28,7 +30,7 @@ type Route =
 function parseRoute(): Route {
   const [path, qs = ''] = window.location.hash.replace(/^#\/?/, '').split('?');
   const [a, b] = path.split('/');
-  if (a === 'admin') return b === 'applications' ? { name: 'admin-apps' } : b === 'orders' ? { name: 'admin-orders' } : { name: 'admin' };
+  if (a === 'admin') return b === 'applications' ? { name: 'admin-apps' } : b === 'orders' ? { name: 'admin-orders' } : b === 'users' ? { name: 'admin-users' } : { name: 'admin' };
   if (a === 'apply') return { name: 'apply' };
   if (a === 'expert') return { name: 'expert-edit' };
   if (a === 'experts') return b ? { name: 'expert', slug: decodeURIComponent(b) } : { name: 'experts' };
@@ -38,12 +40,13 @@ function parseRoute(): Route {
   if (a === 'sell') return b ? { name: 'listing-edit', id: b } : { name: 'sell', query: new URLSearchParams(qs) };
   return { name: 'account' };
 }
-const WIDE_ROUTES = new Set<Route['name']>(['experts', 'expert', 'market', 'listing', 'admin-apps', 'admin-orders', 'sell']);
+const WIDE_ROUTES = new Set<Route['name']>(['experts', 'expert', 'market', 'listing', 'admin', 'admin-users', 'admin-apps', 'admin-orders', 'sell']);
 
 export function AccountApp() {
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(false);
   const [route, setRoute] = useState<Route>(parseRoute());
+  const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -70,6 +73,13 @@ export function AccountApp() {
     };
   }, []);
 
+  // Only decides whether to show the Admin link; every admin page is checked by the database.
+  const uid = session?.user.id;
+  useEffect(() => {
+    if (!uid) return setIsAdmin(false);
+    supabase.from('profiles').select('role').eq('id', uid).single().then(({ data }) => setIsAdmin(data?.role === 'admin'));
+  }, [uid]);
+
   let page;
   if (!ready) page = <Spinner />;
   else if (route.name === 'experts') page = <ExpertsDirectory />;
@@ -77,7 +87,8 @@ export function AccountApp() {
   else if (route.name === 'market') page = <Marketplace />;
   else if (route.name === 'listing') page = <ListingPage key={route.id} id={route.id} />;
   else if (!session) page = <div className="mx-auto max-w-md"><SignIn /></div>;
-  else if (route.name === 'admin') page = <AdminUsers />;
+  else if (route.name === 'admin') page = <AdminOverview />;
+  else if (route.name === 'admin-users') page = <AdminUsers />;
   else if (route.name === 'admin-apps') page = <AdminApplications />;
   else if (route.name === 'apply') page = <ApplyForm />;
   else if (route.name === 'expert-edit') page = <ExpertEditor userId={session.user.id} />;
@@ -91,26 +102,27 @@ export function AccountApp() {
   const wide = WIDE_ROUTES.has(route.name) && route.name !== 'expert';
   return (
     <div className="min-h-screen">
-      <TopBar session={session} />
+      <TopBar session={session} isAdmin={isAdmin} />
       <main className={`mx-auto w-full px-6 py-10 sm:py-14 ${wide ? 'max-w-6xl' : 'max-w-3xl'}`}>{page}</main>
     </div>
   );
 }
 
-function TopBar({ session }: { session: Session | null }) {
+function TopBar({ session, isAdmin }: { session: Session | null; isAdmin: boolean }) {
   return (
     <header className="sticky top-0 z-10 border-b border-border-subtle bg-white/85 backdrop-blur-lg">
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-6 lg:px-8">
         <a href="/" className="flex items-center gap-2 font-bold tracking-tight text-ink">
           <img src="/logo-mark.png" alt="" width={32} height={32} className="h-8 w-8 object-contain" />
-          <span>PnL Profit</span>
+          <span className="hidden whitespace-nowrap sm:inline">PnL Profit</span>
         </a>
-        <nav className="flex items-center gap-1 text-sm text-slate-600">
+        <nav className="flex items-center gap-1 whitespace-nowrap text-sm text-slate-600">
           <a href="#/market" className="rounded-lg px-3 py-2 hover:bg-slate-100 hover:text-ink">Marketplace</a>
           <a href="#/experts" className="hidden rounded-lg px-3 py-2 hover:bg-slate-100 hover:text-ink sm:inline-block">Experts</a>
           <a href="/encyclopedia/" className="hidden rounded-lg px-3 py-2 hover:bg-slate-100 hover:text-ink md:inline-block">Encyclopedia</a>
           {session ? (
             <>
+              {isAdmin && <a href="#/admin" className="hidden rounded-lg px-3 py-2 font-medium sm:inline-block text-indigo-600 hover:bg-slate-100 hover:text-indigo-700">Admin</a>}
               <a href="#/" className="rounded-lg px-3 py-2 hover:bg-slate-100 hover:text-ink">Account</a>
               <button type="button" onClick={() => supabase.auth.signOut()} className="rounded-lg px-3 py-2 font-medium hover:bg-slate-100 hover:text-ink">
                 Sign out
@@ -316,11 +328,12 @@ function Account({ session }: { session: Session }) {
       {profile.role === 'admin' && (
         <Card>
           <h2 className="text-lg font-semibold">Admin</h2>
-          <p className="mt-1 text-sm text-slate-600">Review expert applications and manage users.</p>
+          <p className="mt-1 text-sm text-slate-600">Marketplace health, escrow, applications, orders and users.</p>
           <div className="mt-4 flex flex-wrap gap-3">
-            <a href="#/admin/applications" className="btn-primary">Review applications</a>
+            <a href="#/admin" className="btn-primary">Admin dashboard</a>
+            <a href="#/admin/applications" className="btn-secondary">Review applications</a>
             <a href="#/admin/orders" className="btn-secondary">Orders & listings</a>
-            <a href="#/admin" className="btn-secondary">Users & roles</a>
+            <a href="#/admin/users" className="btn-secondary">Users & roles</a>
           </div>
         </Card>
       )}
@@ -370,85 +383,6 @@ function ExpertCard({ role, pending, lastRejected, onWithdraw }: { role: Role; p
       )}
       <a href="#/apply" className="btn-primary mt-4">Apply to become an expert</a>
     </Card>
-  );
-}
-
-// ------------------------------------------------------------- admin users ----
-
-interface AdminRow {
-  id: string;
-  email: string;
-  display_name: string | null;
-  role: Role;
-  created_at: string;
-}
-
-function AdminUsers() {
-  const [rows, setRows] = useState<AdminRow[] | null>(null);
-  const [error, setError] = useState('');
-  const [me, setMe] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    const { data: u } = await supabase.auth.getUser();
-    setMe(u.user?.id ?? null);
-    const { data, error: err } = await supabase.rpc('admin_list_users');
-    if (err) setError(/admin only/i.test(err.message) ? 'You need the admin role to see this page.' : err.message);
-    else setRows(data as AdminRow[]);
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  const setRole = async (id: string, role: Role) => {
-    const { error: err } = await supabase.rpc('admin_set_role', { target: id, new_role: role });
-    if (err) setError(err.message);
-    else load();
-  };
-
-  return (
-    <div className="space-y-6">
-      <a href="#/" className="text-sm font-medium text-indigo-600 hover:text-indigo-700">← Your account</a>
-      <Card>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h1 className="text-2xl font-bold tracking-tight">Users</h1>
-          <a href="#/admin/applications" className="btn-secondary">Expert applications →</a>
-        </div>
-        {error && <ErrorNote>{error}</ErrorNote>}
-        {!rows && !error && <Spinner />}
-        {rows && (
-          <div className="mt-6 overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border-subtle text-left text-xs uppercase tracking-wider text-slate-500">
-                  <th className="py-2 pr-4 font-semibold">User</th>
-                  <th className="py-2 pr-4 font-semibold">Joined</th>
-                  <th className="py-2 font-semibold">Role</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={r.id} className="border-b border-border-subtle last:border-0">
-                    <td className="py-3 pr-4">
-                      <div className="font-medium text-ink">{r.display_name || '—'}</div>
-                      <div className="text-slate-500">{r.email}</div>
-                    </td>
-                    <td className="py-3 pr-4 text-slate-600">{new Date(r.created_at).toLocaleDateString()}</td>
-                    <td className="py-3">
-                      <select value={r.role} disabled={r.id === me} onChange={(e) => setRole(r.id, e.target.value as Role)} className="rounded-lg border border-border-strong bg-white px-2 py-1.5 text-ink disabled:opacity-60">
-                        <option value="member">Member</option>
-                        <option value="expert">Expert</option>
-                        <option value="admin">Admin</option>
-                      </select>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </Card>
-    </div>
   );
 }
 

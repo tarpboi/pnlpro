@@ -18,6 +18,8 @@ const ESCROW_ABI = parseAbi([
   'function refund(address buyer, bytes32 orderId)',
   'function owner() view returns (address)',
   'function paused() view returns (bool)',
+  'function treasury() view returns (address)',
+  'function feeBps() view returns (uint16)',
   'function getDeal(address buyer, bytes32 orderId) view returns ((address seller, uint96 amount, uint16 feeBps, uint8 status))',
   'error Paused()',
   'error BadInput()',
@@ -75,6 +77,22 @@ export async function escrowInfo(chainId: number): Promise<{ owner: Address; pau
     r.readContract({ address: c.escrow, abi: ESCROW_ABI, functionName: 'paused' }),
   ]);
   return { owner, paused };
+}
+
+/** Everything the admin dashboard shows about the contract, read straight from the chain. */
+export async function escrowStatus(chainId: number): Promise<{
+  owner: Address; treasury: Address; paused: boolean; feeBps: number; held: bigint; treasuryBalance: bigint;
+}> {
+  const c = cfg(chainId);
+  const r = reader(chainId);
+  const [owner, treasury, paused, feeBps, held] = await Promise.all([
+    r.readContract({ address: c.escrow, abi: ESCROW_ABI, functionName: 'owner' }),
+    r.readContract({ address: c.escrow, abi: ESCROW_ABI, functionName: 'treasury' }),
+    r.readContract({ address: c.escrow, abi: ESCROW_ABI, functionName: 'paused' }),
+    r.readContract({ address: c.escrow, abi: ESCROW_ABI, functionName: 'feeBps' }),
+    usdcBalance(chainId, c.escrow),
+  ]);
+  return { owner, treasury, paused, feeBps: Number(feeBps), held, treasuryBalance: await usdcBalance(chainId, treasury) };
 }
 
 /** Approve (if needed) and pay the order into escrow. Returns the pay transaction hash. */

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import type { Address } from 'viem';
 import { supabase, callFn, type Role } from './supabase';
 import { CHAINS, WALLET_KEY, addrUrl, hasWallet, short, txUrl, wallet, walletError } from './chains';
-import { Avatar, BackLink, Card, ErrorNote, Field, Spinner, Tag, inputCls, OFFERINGS } from './ui';
+import { AdminNav, Avatar, BackLink, Card, ErrorNote, Field, Spinner, Tag, inputCls, OFFERINGS } from './ui';
 
 // Marketplace (phase 3): listings, crypto checkout, orders, the seller dashboard
 // and admin order tools. Buyers pay USDC on Polygon into the PnlEscrow contract
@@ -1060,7 +1060,7 @@ export function AdminOrders() {
 
   return (
     <div className="space-y-6">
-      <BackLink href="#/">Your account</BackLink>
+      <AdminNav active="orders" />
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-2xl font-bold tracking-tight">Orders</h1>

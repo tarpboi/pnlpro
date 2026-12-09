@@ -134,3 +134,28 @@ export function SafeLink({ url }: { url: string }) {
     </a>
   );
 }
+
+const ADMIN_TABS = [
+  ['overview', 'Overview', '#/admin'],
+  ['users', 'Users', '#/admin/users'],
+  ['applications', 'Applications', '#/admin/applications'],
+  ['orders', 'Orders & listings', '#/admin/orders'],
+] as const;
+
+/** Tab bar shared by the admin pages. */
+export function AdminNav({ active }: { active: (typeof ADMIN_TABS)[number][0] }) {
+  return (
+    <nav className="flex flex-wrap gap-1 rounded-xl border border-border-subtle bg-white p-1 text-sm" aria-label="Admin">
+      {ADMIN_TABS.map(([key, label, href]) => (
+        <a
+          key={key}
+          href={href}
+          aria-current={key === active ? 'page' : undefined}
+          className={`rounded-lg px-3 py-1.5 font-medium ${key === active ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-100 hover:text-ink'}`}
+        >
+          {label}
+        </a>
+      ))}
+    </nav>
+  );
+}
