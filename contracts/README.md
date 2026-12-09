@@ -32,3 +32,11 @@ FORK=1 npx hardhat test test/fork.polygon.test.js   # against real Polygon USDC 
    `update public.platform_settings set chain_id = 80002 where id = 1;` (testnet) or `137` (Polygon).
 
 Unaudited. Have it reviewed before holding meaningful amounts.
+
+## Deployments
+
+| Network | PnlEscrow | Token | Fee | Owner / treasury |
+|---|---|---|---|---|
+| Polygon (137) | [`0x4bFa3492AE703DC32B774cb4Aa89c9D1AA6682eB`](https://polygonscan.com/address/0x4bFa3492AE703DC32B774cb4Aa89c9D1AA6682eB) | native USDC `0x3c49…3359` | 15% | `0x8F9A3D81f12A8b3ECdacc795f70B67ce4057f6b5` (pilot wallet; move to a Safe/hardware wallet with `setTreasury` and `transferOwnership` + `acceptOwnership`) |
+
+The address is also set in `src/app/chains.ts` and `supabase/functions/_shared/chains.ts`.
